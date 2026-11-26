@@ -1,0 +1,44 @@
+<%--
+    Shared header: page shell, navigation and flash messages.
+    Included by every view with <%@ include file="includes/header.jspf" %>
+--%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><c:out value="${pageTitle}"/> &middot; F1 Fantasy</title>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/stylesheets/f1-fantasy-styles.css">
+</head>
+<body>
+<header class="site-header">
+    <a class="brand" href="${pageContext.request.contextPath}/home">F1 <span>Fantasy</span></a>
+    <nav class="site-nav">
+        <c:choose>
+            <c:when test="${not empty sessionScope.currentUser}">
+                <a href="${pageContext.request.contextPath}/dashboard">Dashboard</a>
+                <a href="${pageContext.request.contextPath}/leaderboard">Leaderboard</a>
+                <c:if test="${sessionScope.currentUser.admin}">
+                    <a href="${pageContext.request.contextPath}/admin/races">Races</a>
+                    <a href="${pageContext.request.contextPath}/admin/results">Results</a>
+                    <a href="${pageContext.request.contextPath}/admin/drivers">Drivers</a>
+                </c:if>
+                <span class="signed-in-as">Signed in as <strong><c:out value="${sessionScope.currentUser.username}"/></strong></span>
+                <form method="post" action="${pageContext.request.contextPath}/logout" class="inline-form">
+                    <button type="submit" class="link-button">Sign out</button>
+                </form>
+            </c:when>
+            <c:otherwise>
+                <a href="${pageContext.request.contextPath}/login">Sign in</a>
+                <a href="${pageContext.request.contextPath}/register">Register</a>
+            </c:otherwise>
+        </c:choose>
+    </nav>
+</header>
+<main class="page">
+    <c:if test="${not empty flashMessage}">
+        <p class="notice notice-success"><c:out value="${flashMessage}"/></p>
+    </c:if>
+    <c:if test="${not empty flashError}">
+        <p class="notice notice-error"><c:out value="${flashError}"/></p>
+    </c:if>

@@ -1,0 +1,7 @@
+</main>
+<footer class="site-footer">
+    <p>F1 Fantasy League &mdash; software engineering project, unit 899373.</p>
+</footer>
+<script src="${pageContext.request.contextPath}/javascripts/form-validation.js"></script>
+</body>
+</html>
