@@ -1,0 +1,19 @@
+# Build output and local tooling are rebuilt inside the image.
+target/
+build-tools/
+*.war
+
+# Version control and editor files
+.git/
+.gitignore
+.idea/
+.vscode/
+
+# The database files are mounted into the MySQL container by docker-compose,
+# they are not needed inside the application image.
+database/
+
+# Docker files themselves
+Dockerfile
+.dockerignore
+docker-compose.yml
