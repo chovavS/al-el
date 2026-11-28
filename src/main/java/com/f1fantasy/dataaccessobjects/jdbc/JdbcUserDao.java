@@ -16,9 +16,6 @@ import java.util.Optional;
 
 /**
  * JDBC implementation of {@link UserDao}.
- * <p>
- * All statements are {@link PreparedStatement}s with bound parameters, so user
- * input can never be interpreted as SQL (no SQL injection).
  */
 public final class JdbcUserDao implements UserDao {
 
@@ -125,6 +122,17 @@ public final class JdbcUserDao implements UserDao {
             throw new DataAccessException("Failed to load the leaderboard", cause);
         }
         return users;
+    }
+
+    @Override
+    public void recalculateTotalPoints(Connection connection) {
+        String sql = "UPDATE users SET total_points = COALESCE("
+                + "(SELECT SUM(p.points_earned) FROM predictions p WHERE p.user_id = users.user_id), 0)";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.executeUpdate();
+        } catch (SQLException cause) {
+            throw new DataAccessException("Failed to recalculate the players' totals", cause);
+        }
     }
 
     private User mapUser(ResultSet rows) throws SQLException {

@@ -32,4 +32,7 @@ public interface UserDao {
 
     /** Highest scoring players first; ties resolved alphabetically for a stable order. */
     List<User> findTopByPoints(Connection connection, int limit);
+
+    /** Rebuilds {@code total_points} from the scored predictions after rows were deleted. */
+    void recalculateTotalPoints(Connection connection);
 }

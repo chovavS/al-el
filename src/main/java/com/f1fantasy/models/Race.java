@@ -13,6 +13,7 @@ public final class Race implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private static final DateTimeFormatter DISPLAY_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter INPUT_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
 
     private final int raceId;
     private final String trackName;
@@ -53,19 +54,33 @@ public final class Race implements Serializable {
     }
 
     public String getQualifyingDateDisplay() {
-        return qualifyDate(qualifyingDate);
+        return display(qualifyingDate);
     }
 
     public String getRaceDateDisplay() {
-        return qualifyDate(raceDate);
+        return display(raceDate);
+    }
+
+    /** Value for an {@code <input type="datetime-local">}, e.g. 2026-03-08T15:00. */
+    public String getQualifyingDateInput() {
+        return inputValue(qualifyingDate);
+    }
+
+    /** Value for an {@code <input type="datetime-local">}, e.g. 2026-03-08T18:00. */
+    public String getRaceDateInput() {
+        return inputValue(raceDate);
     }
 
     public String getStatusLabel() {
         return status.name().charAt(0) + status.name().substring(1).toLowerCase();
     }
 
-    private String qualifyDate(LocalDateTime moment) {
+    private String display(LocalDateTime moment) {
         return moment == null ? "-" : moment.format(DISPLAY_FORMAT);
+    }
+
+    private String inputValue(LocalDateTime moment) {
+        return moment == null ? "" : moment.format(INPUT_FORMAT);
     }
 
     @Override

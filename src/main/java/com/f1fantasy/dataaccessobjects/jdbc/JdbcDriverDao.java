@@ -81,6 +81,35 @@ public final class JdbcDriverDao implements DriverDao {
         }
     }
 
+    @Override
+    public void update(Connection connection, Driver driver) {
+        String sql = "UPDATE drivers SET full_name = ?, team = ?, car_number = ?, image_url = ? "
+                + "WHERE driver_id = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, driver.getFullName());
+            statement.setString(2, driver.getTeam());
+            statement.setInt(3, driver.getCarNumber());
+            statement.setString(4, driver.getImageUrl());
+            statement.setInt(5, driver.getDriverId());
+            if (statement.executeUpdate() == 0) {
+                throw new DataAccessException("Driver " + driver.getDriverId() + " does not exist");
+            }
+        } catch (SQLException cause) {
+            throw new DataAccessException("Failed to update driver " + driver.getDriverId(), cause);
+        }
+    }
+
+    @Override
+    public int deleteById(Connection connection, int driverId) {
+        String sql = "DELETE FROM drivers WHERE driver_id = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, driverId);
+            return statement.executeUpdate();
+        } catch (SQLException cause) {
+            throw new DataAccessException("Failed to delete driver " + driverId, cause);
+        }
+    }
+
     private Driver mapDriver(ResultSet rows) throws SQLException {
         return new Driver(
                 rows.getInt("driver_id"),

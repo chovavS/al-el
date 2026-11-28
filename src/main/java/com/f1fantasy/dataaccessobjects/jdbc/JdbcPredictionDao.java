@@ -100,6 +100,28 @@ public final class JdbcPredictionDao implements PredictionDao {
         }
     }
 
+    @Override
+    public int deleteByDriver(Connection connection, int driverId) {
+        String sql = "DELETE FROM predictions WHERE driver_id = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, driverId);
+            return statement.executeUpdate();
+        } catch (SQLException cause) {
+            throw new DataAccessException("Failed to delete the predictions of driver " + driverId, cause);
+        }
+    }
+
+    @Override
+    public int deleteByRace(Connection connection, int raceId) {
+        String sql = "DELETE FROM predictions WHERE race_id = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, raceId);
+            return statement.executeUpdate();
+        } catch (SQLException cause) {
+            throw new DataAccessException("Failed to delete the predictions of race " + raceId, cause);
+        }
+    }
+
     private List<Prediction> query(Connection connection, String sql, int... parameters) {
         List<Prediction> predictions = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement(sql)) {

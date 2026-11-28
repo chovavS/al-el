@@ -19,4 +19,10 @@ public interface DriverDao {
 
     /** Inserts the driver and returns the generated {@code driver_id}. */
     int insert(Connection connection, Driver driver);
+
+    /** Replaces every editable field of an existing driver. */
+    void update(Connection connection, Driver driver);
+
+    /** Removes the driver row and returns how many rows were deleted. */
+    int deleteById(Connection connection, int driverId);
 }

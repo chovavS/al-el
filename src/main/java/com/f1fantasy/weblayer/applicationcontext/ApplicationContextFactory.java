@@ -59,8 +59,8 @@ public final class ApplicationContextFactory {
         return new ApplicationContext(
                 new AuthService(connections, userDao, passwordHasher),
                 new ProfileService(connections, userDao),
-                new RaceService(connections, raceDao),
-                new DriverService(connections, driverDao),
+                new RaceService(connections, raceDao, predictionDao, officialResultDao, userDao),
+                new DriverService(connections, driverDao, officialResultDao, predictionDao, userDao),
                 new PredictionService(connections, predictionDao, raceDao, driverDao),
                 new ScoringService(connections, predictionDao, officialResultDao, userDao, scoringRules),
                 new LeaderboardService(connections, userDao, configuration.leaderboardSize()),

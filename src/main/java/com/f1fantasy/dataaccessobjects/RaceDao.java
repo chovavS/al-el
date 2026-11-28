@@ -20,4 +20,10 @@ public interface RaceDao {
     int insert(Connection connection, Race race);
 
     void updateStatus(Connection connection, int raceId, RaceStatus status);
+
+    /** Replaces every editable field of an existing race weekend. */
+    void update(Connection connection, Race race);
+
+    /** Removes the race row and returns how many rows were deleted. */
+    int deleteById(Connection connection, int raceId);
 }

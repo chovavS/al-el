@@ -19,9 +19,7 @@
                 <a href="${pageContext.request.contextPath}/dashboard">Dashboard</a>
                 <a href="${pageContext.request.contextPath}/leaderboard">Leaderboard</a>
                 <c:if test="${sessionScope.currentUser.admin}">
-                    <a href="${pageContext.request.contextPath}/admin/races">Races</a>
-                    <a href="${pageContext.request.contextPath}/admin/results">Results</a>
-                    <a href="${pageContext.request.contextPath}/admin/drivers">Drivers</a>
+                    <a href="${pageContext.request.contextPath}/admin">Admin</a>
                 </c:if>
                 <span class="signed-in-as">Signed in as <strong><c:out value="${sessionScope.currentUser.username}"/></strong></span>
                 <form method="post" action="${pageContext.request.contextPath}/logout" class="inline-form">

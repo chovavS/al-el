@@ -25,4 +25,10 @@ public interface PredictionDao {
 
     /** Removes a player's picks for one session, e.g. before re-submitting them. */
     int deleteByUserRaceSession(Connection connection, int userId, int raceId, SessionType sessionType);
+
+    /** Removes every pick of one driver, used when an admin deletes that driver. */
+    int deleteByDriver(Connection connection, int driverId);
+
+    /** Removes every pick of one race, used when an admin deletes that race. */
+    int deleteByRace(Connection connection, int raceId);
 }

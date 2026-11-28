@@ -13,9 +13,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * JDBC implementation of {@link OfficialResultDao}.
- */
+/** JDBC implementation of {@link OfficialResultDao}. */
 public final class JdbcOfficialResultDao implements OfficialResultDao {
 
     private static final String COLUMNS = "result_id, race_id, driver_id, session_type, actual_position";
@@ -68,6 +66,28 @@ public final class JdbcOfficialResultDao implements OfficialResultDao {
             return statement.executeUpdate();
         } catch (SQLException cause) {
             throw new DataAccessException("Failed to clear the results of race " + raceId, cause);
+        }
+    }
+
+    @Override
+    public int deleteByDriver(Connection connection, int driverId) {
+        String sql = "DELETE FROM official_results WHERE driver_id = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, driverId);
+            return statement.executeUpdate();
+        } catch (SQLException cause) {
+            throw new DataAccessException("Failed to delete the results of driver " + driverId, cause);
+        }
+    }
+
+    @Override
+    public int deleteByRace(Connection connection, int raceId) {
+        String sql = "DELETE FROM official_results WHERE race_id = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, raceId);
+            return statement.executeUpdate();
+        } catch (SQLException cause) {
+            throw new DataAccessException("Failed to delete the results of race " + raceId, cause);
         }
     }
 

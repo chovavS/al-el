@@ -16,9 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * JDBC implementation of {@link RaceDao}.
- */
+/** JDBC implementation of {@link RaceDao}. */
 public final class JdbcRaceDao implements RaceDao {
 
     private static final String COLUMNS = "race_id, track_name, qualifying_date, race_date, status";
@@ -83,14 +81,41 @@ public final class JdbcRaceDao implements RaceDao {
         }
     }
 
+    @Override
+    public void update(Connection connection, Race race) {
+        String sql = "UPDATE races SET track_name = ?, qualifying_date = ?, race_date = ?, status = ? "
+                + "WHERE race_id = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, race.getTrackName());
+            statement.setTimestamp(2, Timestamp.valueOf(race.getQualifyingDate()));
+            statement.setTimestamp(3, Timestamp.valueOf(race.getRaceDate()));
+            statement.setString(4, race.getStatus().name());
+            statement.setInt(5, race.getRaceId());
+            if (statement.executeUpdate() == 0) {
+                throw new DataAccessException("Race " + race.getRaceId() + " does not exist");
+            }
+        } catch (SQLException cause) {
+            throw new DataAccessException("Failed to update race " + race.getRaceId(), cause);
+        }
+    }
+
+    @Override
+    public int deleteById(Connection connection, int raceId) {
+        String sql = "DELETE FROM races WHERE race_id = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, raceId);
+            return statement.executeUpdate();
+        } catch (SQLException cause) {
+            throw new DataAccessException("Failed to delete race " + raceId, cause);
+        }
+    }
+
     private Race mapRace(ResultSet rows) throws SQLException {
-        LocalDateTime qualifyingDate = toLocalDateTime(rows.getTimestamp("qualifying_date"));
-        LocalDateTime raceDate = toLocalDateTime(rows.getTimestamp("race_date"));
         return new Race(
                 rows.getInt("race_id"),
                 rows.getString("track_name"),
-                qualifyingDate,
-                raceDate,
+                toLocalDateTime(rows.getTimestamp("qualifying_date")),
+                toLocalDateTime(rows.getTimestamp("race_date")),
                 RaceStatus.fromDatabase(rows.getString("status")));
     }
 

@@ -1,0 +1,26 @@
+# Render Blueprint - one free Docker web service for F1 Fantasy (unit 899373).
+#
+# Vercel, Netlify and Cloudflare Pages cannot run this app: it needs a JVM and a
+# servlet container (Tomcat) that compiles JSPs. Render builds the Dockerfile
+# and gives the service a public HTTPS URL.
+#
+# Use it: push the repo to GitHub, then Render Dashboard > New > Blueprint and
+# pick the repository. Render prompts for the three database variables below;
+# take their values from your MySQL-compatible database (for example a free
+# TiDB Cloud Starter instance).
+
+services:
+  - type: web
+    name: f1-fantasy
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /login
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
