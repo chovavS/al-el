@@ -14,18 +14,27 @@ looks like:
 postgresql://user:password@ep-xxx-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require
 ```
 
-## 2. Load the schema once
+Use the pooled host (the one with `-pooler` in it) with `sslmode=require`, both
+for the schema load below and for `DATABASE_URL` on Vercel. Serverless functions
+open many short-lived connections, and the pooler is what keeps that from
+exhausting the database; without `sslmode=require` the connection is refused.
 
-Run from the repository root. `schema.sql` drops and recreates the tables, so
-run it only against a fresh database.
+## 2. Load the schema and seed once
+
+No `psql` client is needed: `db:load` runs `db/schema.sql` and then `db/seed.sql`
+through the app's own `pg` driver. Run it from `web/` with the Neon URL:
 
 ```bash
-psql "<DATABASE_URL>" -f web/db/schema.sql
-psql "<DATABASE_URL>" -f web/db/seed.sql
+cd web
+bun install
+DATABASE_URL="<pooled Neon URL with ?sslmode=require>" bun run db:load
 ```
 
-The seed inserts the 20-driver roster and two races. The F1 API import matches
-drivers by their exact full name, so keep the seed spelling if you use it.
+`schema.sql` drops and recreates the tables, so run this only against a fresh
+database. It prints a driver and race count when it finishes. The seed inserts
+the 22-driver 2026 grid and the 23-round 2026 calendar (past rounds are seeded
+FINISHED, Qatar CLOSED, Abu Dhabi OPEN); the F1 API import matches drivers by their
+exact full name, so keep the seed spelling if you use it.
 
 ## 3. Create the Vercel project
 
@@ -36,7 +45,7 @@ drivers by their exact full name, so keep the seed spelling if you use it.
 
    | Variable | Value |
    | --- | --- |
-   | `DATABASE_URL` | the pooled Neon connection string |
+   | `DATABASE_URL` | the same pooled Neon connection string, with `?sslmode=require` |
    | `AUTH_SECRET` | a long random string, e.g. `openssl rand -base64 32` |
 
 4. **Deploy**. Every page is server-rendered, so the build needs no database
@@ -44,10 +53,11 @@ drivers by their exact full name, so keep the seed spelling if you use it.
 
 ## 4. Register and become an admin
 
-Open the deployment URL, register an account, then promote it once:
+Open the deployment URL and register an account. Then promote it once, from the
+**SQL Editor** in the Neon console:
 
-```bash
-psql "<DATABASE_URL>" -c "UPDATE users SET is_admin = TRUE WHERE username = '<your-username>';"
+```sql
+UPDATE users SET is_admin = TRUE WHERE username = '<your-username>';
 ```
 
 Sign out and back in: the admin flag is read when the session is created.
@@ -57,11 +67,14 @@ Sign out and back in: the admin flag is read when the session is created.
 ```bash
 cd web
 bun install
-cp .env.example .env.local
-psql "$DATABASE_URL" -f db/schema.sql
-psql "$DATABASE_URL" -f db/seed.sql
+cp .env.example .env.local   # then put your DATABASE_URL in it
+bun run db:load
 bun run dev
 ```
+
+If the page reports that the database is not running or cannot be found, the
+message names the problem: `db:load` and `bun run dev` must see the same
+`DATABASE_URL`, and the host has to be reachable from this machine.
 
 ## The old Java version
 

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import type { SqlDatabase, SqlRunner } from "../src/lib/sql";
 import { findProfile, loginUser, registerUser, topPlayers } from "../src/lib/data/accounts";
 import { createDriver, listDrivers } from "../src/lib/data/drivers";
-import { deleteRace, findRace, listRaces } from "../src/lib/data/races";
+import { deleteRace, findRace, listRaces, nextOpenRace } from "../src/lib/data/races";
 import { predictionsForUserRace, replaceResults, submitPredictions } from "../src/lib/data/entries";
 import { scoreRace } from "../src/lib/data/scoring-run";
 import { hashPassword, verifyPassword } from "../src/lib/password";
@@ -59,8 +59,8 @@ async function main(): Promise<void> {
   await client.exec(readFileSync(join(root, "db/seed.sql"), "utf8"));
 
   console.log("schema and seed");
-  check("20 drivers", (await listDrivers(database)).length === 20);
-  check("2 races", (await listRaces(database)).length === 2);
+  check("22 drivers", (await listDrivers(database)).length === 22);
+  check("23 races", (await listRaces(database)).length === 23);
 
   console.log("accounts");
   const alice = await registerUser(database, "alice_f1", "Alice@Example.com", "Str0ngPass!");
@@ -90,7 +90,11 @@ async function main(): Promise<void> {
   check("garbage hash fails", !verifyPassword("Str0ngPass!", "not-a-hash"));
 
   console.log("predictions");
-  const race = (await listRaces(database))[0];
+  const race = await nextOpenRace(database);
+  check("an open race is available for predictions", race !== null);
+  if (race === null) {
+    throw new Error("The seed must leave at least one race OPEN.");
+  }
   const drivers = await listDrivers(database);
   const picks = new Map<number, number>();
   for (let position = 1; position <= 10; position += 1) {
@@ -153,7 +157,7 @@ async function main(): Promise<void> {
     carNumber: "99",
     imageUrl: "",
   });
-  check("driver created", newDriverId > 0 && (await listDrivers(database)).length === 21);
+  check("driver created", newDriverId > 0 && (await listDrivers(database)).length === 23);
 
   await client.close();
   console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) failed.`);

@@ -31,8 +31,7 @@ every form is a server action.
 cd web
 bun install
 cp .env.example .env.local      # then edit DATABASE_URL and AUTH_SECRET
-psql "$DATABASE_URL" -f db/schema.sql
-psql "$DATABASE_URL" -f db/seed.sql
+bun run db:load                 # schema + seed, no psql needed
 bun run dev                     # http://127.0.0.1:3000
 ```
 
@@ -57,11 +56,11 @@ PGlite, so it needs no database server.
 
 ## Deploying to Vercel
 
-1. Create a free **Neon** database and copy its **pooled** connection string.
+1. Create a free **Neon** database and copy its **pooled** connection string
+   (the `-pooler` host, with `?sslmode=require`).
 2. Load the schema once (this resets the data):
    ```bash
-   psql "<DATABASE_URL>" -f web/db/schema.sql
-   psql "<DATABASE_URL>" -f web/db/seed.sql
+   DATABASE_URL="<pooled Neon URL with ?sslmode=require>" bun run db:load
    ```
 3. On Vercel: **New Project** → import the repository → set **Root Directory**
    to `web`. The framework is detected as Next.js; no build settings to change.

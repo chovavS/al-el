@@ -1,6 +1,6 @@
 -- F1 Fantasy - Postgres schema (unit 899373).
 -- Run once against the Vercel/Neon database:
---   psql "$DATABASE_URL" -f db/schema.sql
+--   bun run db:load        (from web/; it runs this file, then db/seed.sql)
 -- This file resets the data, so run it only on a fresh database.
 
 DROP TABLE IF EXISTS official_results CASCADE;
