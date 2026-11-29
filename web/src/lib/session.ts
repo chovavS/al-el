@@ -1,3 +1,4 @@
+import { ConfigurationError } from "./errors";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { SessionUser } from "./types";
@@ -16,7 +17,7 @@ function secret(): string {
     return value;
   }
   if (process.env.NODE_ENV === "production") {
-    throw new Error("AUTH_SECRET is not set. Add it to the environment before deploying.");
+    throw new ConfigurationError("This server is missing AUTH_SECRET, so signing in is unavailable.");
   }
   // Local development only: sessions do not survive a secret change, which is fine.
   return "dev-only-insecure-secret";

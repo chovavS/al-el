@@ -2,6 +2,7 @@
  * Server-side validation. Client-side hints are a convenience; every rule is
  * enforced here, because this is where it actually counts.
  */
+import { ConfigurationError } from "./errors";
 
 /** A rule was broken; `message` is safe to show to the visitor. */
 export class ValidationError extends Error {
@@ -76,11 +77,57 @@ export function requireInt(value: unknown, field: string, min: number, max: numb
   return number;
 }
 
-/** Form value -> message, so actions can redirect with a readable reason. */
+/**
+ * Reasons a database call fails that the visitor can act on (or at least
+ * understand). Keyed by the error code the `pg` driver reports: SQLSTATE for
+ * server-side problems, and the usual Node code for connection problems.
+ */
+const DATABASE_HINTS: Record<string, string> = {
+  ECONNREFUSED: "The database is not running, or nothing is listening at the address in DATABASE_URL.",
+  ENOTFOUND: "The database host named in DATABASE_URL cannot be found.",
+  EAI_AGAIN: "The database host could not be looked up right now. Try again in a moment.",
+  ETIMEDOUT: "The database did not answer in time. Check that it is running and reachable.",
+  EHOSTUNREACH: "The database host is unreachable from this server.",
+  ENETUNREACH: "The database network is unreachable from this server.",
+  ECONNRESET: "The database closed the connection unexpectedly. Try again in a moment.",
+  "28P01": "The database rejected the username or password in DATABASE_URL.",
+  "28000": "The database rejected the login in DATABASE_URL.",
+  "3D000": "The database named in DATABASE_URL does not exist.",
+  "42P01": "The database is empty: its tables are missing. Load web/db/schema.sql into it.",
+  "42501": "The database user is not allowed to do that.",
+  "53300": "The database has no free connections right now. Try again shortly.",
+  "57P03": "The database is still starting up. Try again in a moment.",
+  SELF_SIGNED_CERT_IN_CHAIN: "The database certificate is not trusted. Add ?sslmode=require to DATABASE_URL.",
+  DEPTH_ZERO_SELF_SIGNED_CERT: "The database certificate is not trusted. Add ?sslmode=require to DATABASE_URL.",
+};
+
+const GENERIC = "Something went wrong. Please try again.";
+
+function errorCode(cause: unknown): string | undefined {
+  if (typeof cause === "object" && cause !== null) {
+    const code = (cause as { code?: unknown }).code;
+    if (typeof code === "string") {
+      return code;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Turns whatever a server action caught into the one line the visitor sees.
+ * The full error always goes to the server log, so the short message on the
+ * page never has to carry the whole stack.
+ */
 export function messageOf(cause: unknown): string {
   if (cause instanceof ValidationError) {
     return cause.message;
   }
+  if (cause instanceof ConfigurationError) {
+    console.error("Configuration problem:", cause.message);
+    return cause.message;
+  }
   console.error("Unexpected failure", cause);
-  return "Something went wrong. Please try again.";
+  const code = errorCode(cause);
+  const hint = code ? DATABASE_HINTS[code] : undefined;
+  return hint ?? GENERIC;
 }

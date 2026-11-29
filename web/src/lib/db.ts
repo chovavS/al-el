@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { ConfigurationError } from "./errors";
 import type { SqlDatabase, SqlRunner } from "./sql";
 
 /**
@@ -10,7 +11,7 @@ const globalForPool = globalThis as unknown as { f1Pool?: Pool };
 export function getPool(): Pool {
   const url = process.env.DATABASE_URL;
   if (!url) {
-    throw new Error("DATABASE_URL is not set. Copy .env.example to .env.local and fill it in.");
+    throw new ConfigurationError("The database is not configured: DATABASE_URL is missing on this server.");
   }
   if (!globalForPool.f1Pool) {
     globalForPool.f1Pool = new Pool({
