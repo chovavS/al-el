@@ -5,6 +5,8 @@
 -- Drivers: the 22-driver, 11-team 2026 entry list, with the numbers they race
 -- under this season (Norris carries #1 as reigning champion, Verstappen is back
 -- on #3). Hülkenberg and Pérez keep their accents; the import ignores them.
+-- Antonelli is seeded as 'Andrea Kimi Antonelli' because that is the name the
+-- API reports for him.
 --
 -- Races: the 23-round 2026 calendar, all times UTC. The Saudi Arabian Grand
 -- Prix was cancelled and the Bahrain Grand Prix moved from Sakhir to Sepang in
@@ -18,7 +20,7 @@ INSERT INTO drivers (full_name, team, car_number, image_url) VALUES
     ('Max Verstappen',      'Red Bull Racing', 3,  NULL),
     ('Isack Hadjar',        'Red Bull Racing', 6,  NULL),
     ('George Russell',      'Mercedes',        63, NULL),
-    ('Kimi Antonelli',      'Mercedes',        12, NULL),
+    ('Andrea Kimi Antonelli', 'Mercedes',      12, NULL),
     ('Fernando Alonso',     'Aston Martin',    14, NULL),
     ('Lance Stroll',        'Aston Martin',    18, NULL),
     ('Pierre Gasly',        'Alpine',          10, NULL),
@@ -46,7 +48,7 @@ INSERT INTO races (track_name, qualifying_date, race_date, status) VALUES
     ('Circuit de Monaco',               '2026-06-06 14:00:00+00', '2026-06-07 13:00:00+00', 'FINISHED'),
     ('Circuit de Barcelona-Catalunya',  '2026-06-13 14:00:00+00', '2026-06-14 13:00:00+00', 'FINISHED'),
     ('Red Bull Ring',                   '2026-06-27 14:00:00+00', '2026-06-28 13:00:00+00', 'FINISHED'),
-    ('Silverstone Circuit',             '2026-07-05 15:00:00+00', '2026-07-05 14:00:00+00', 'FINISHED'),
+    ('Silverstone Circuit',             '2026-07-04 15:00:00+00', '2026-07-05 14:00:00+00', 'FINISHED'),
     ('Circuit de Spa-Francorchamps',    '2026-07-18 14:00:00+00', '2026-07-19 13:00:00+00', 'FINISHED'),
     ('Hungaroring',                     '2026-07-25 14:00:00+00', '2026-07-26 13:00:00+00', 'FINISHED'),
     ('Circuit Zandvoort',               '2026-08-22 14:00:00+00', '2026-08-23 13:00:00+00', 'FINISHED'),

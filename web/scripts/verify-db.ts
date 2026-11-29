@@ -91,7 +91,6 @@ async function main(): Promise<void> {
 
   console.log("predictions");
   const race = await nextOpenRace(database);
-  check("an open race is available for predictions", race !== null);
   if (race === null) {
     throw new Error("The seed must leave at least one race OPEN.");
   }
