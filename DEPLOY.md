@@ -1,76 +1,70 @@
 # Deploying F1 Fantasy
 
-This app is a JSP/Servlet application on Tomcat, so it needs a host that runs a
-JVM and a servlet container. **Vercel, Netlify and Cloudflare Pages cannot host
-it** — they run static files and Node/Python/Go functions, not Tomcat, and JSPs
-are compiled on the server. The supported free path is a Render Docker web
-service plus a MySQL-compatible database (TiDB Cloud Starter).
+The app now runs on **Vercel**: the deployable project is the Next.js app in
+[`web/`](web/README.md), with a Postgres database (Neon). Vercel cannot host the
+older JSP/Servlet version in `src/` — it has no JVM, Tomcat or JSP compilation —
+which is why the app was rewritten rather than reconfigured.
 
-## 1. Create the database (TiDB Cloud Starter, free)
+## 1. Create the database (Neon, free)
 
-Create a Starter cluster, open **Connect**, and keep the host, port (4000), user
-and password. The user is prefixed (for example `3Xk9...root`) — use it exactly.
-TiDB requires TLS.
+Create a project at neon.tech and copy the **pooled** connection string, which
+looks like:
+
+```
+postgresql://user:password@ep-xxx-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require
+```
 
 ## 2. Load the schema once
 
-Run from the repository root. `schema.sql` creates the `f1_fantasy` database and
-its tables, and starts with `DROP TABLE IF EXISTS`, so it resets the data: run it
-only once, on a fresh cluster.
+Run from the repository root. `schema.sql` drops and recreates the tables, so
+run it only against a fresh database.
 
 ```bash
-mysql -h <tidb-host> -P 4000 -u '<tidb-user>' -p --ssl-mode=REQUIRED < database/schema.sql
-mysql -h <tidb-host> -P 4000 -u '<tidb-user>' -p --ssl-mode=REQUIRED f1_fantasy < database/sample-data.sql
+psql "<DATABASE_URL>" -f web/db/schema.sql
+psql "<DATABASE_URL>" -f web/db/seed.sql
 ```
 
-## 3. Create the Render Blueprint
+The seed inserts the 20-driver roster and two races. The F1 API import matches
+drivers by their exact full name, so keep the seed spelling if you use it.
 
-1. Render Dashboard → **New** → **Blueprint**.
-2. Select the `chovavS/al-el` repository; Render reads `render.yaml`
-   (free Docker service, `Dockerfile` at the repo root, health check `/login`,
-   region Frankfurt).
-3. Enter the three variables (`sync: false` in `render.yaml`, so they stay out
-   of git):
+## 3. Create the Vercel project
+
+1. Vercel dashboard → **Add New** → **Project** → import the repository.
+2. Set **Root Directory** to `web` (the framework is detected as Next.js; leave
+   the build and output settings alone).
+3. Add the environment variables:
 
    | Variable | Value |
    | --- | --- |
-   | `DB_URL` | `jdbc:mysql://<tidb-host>:4000/f1_fantasy?sslMode=REQUIRED&serverTimezone=UTC&characterEncoding=UTF-8` |
-   | `DB_USERNAME` | the prefixed TiDB user |
-   | `DB_PASSWORD` | the TiDB password |
+   | `DATABASE_URL` | the pooled Neon connection string |
+   | `AUTH_SECRET` | a long random string, e.g. `openssl rand -base64 32` |
 
-4. Apply. Render builds the `Dockerfile` (Maven build → Tomcat 10.1 on JDK 17)
-   and serves the WAR as the root context.
+4. **Deploy**. Every page is server-rendered, so the build needs no database
+   access; the first request after a deployment opens the pool.
 
 ## 4. Register and become an admin
 
-Open the `onrender.com` URL — the first request after a deploy or an idle period
-takes about a minute, because Tomcat starts and compiles the JSPs. Register an
-account, then promote it once in the database:
+Open the deployment URL, register an account, then promote it once:
 
 ```bash
-mysql -h <tidb-host> -P 4000 -u '<tidb-user>' -p --ssl-mode=REQUIRED f1_fantasy \
-  -e "UPDATE users SET is_admin = TRUE WHERE username = '<your-username>';"
+psql "<DATABASE_URL>" -c "UPDATE users SET is_admin = TRUE WHERE username = '<your-username>';"
 ```
 
-Sign out and back in: the admin flag is read at login.
+Sign out and back in: the admin flag is read when the session is created.
 
-## Optional: always-on, no cold starts
-
-The same `docker-compose.yml` runs unchanged on any VM with Docker, for example
-an Oracle Cloud Always Free instance:
+## Local runs
 
 ```bash
-docker compose up --build -d
+cd web
+bun install
+cp .env.example .env.local
+psql "$DATABASE_URL" -f db/schema.sql
+psql "$DATABASE_URL" -f db/seed.sql
+bun run dev
 ```
 
-That starts Tomcat on port 8080 and a MySQL 8 container that loads
-`database/schema.sql` and `database/sample-data.sql` on first start.
+## The old Java version
 
-## Notes
-
-- Free Render services sleep after 15 minutes idle; the next request is slow but
-  correct. 512 MB is enough for Tomcat, with little headroom.
-- `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` override `app.properties`, so the
-  same WAR runs locally and on Render without a rebuild.
-- The app deletes a race's predictions and official results explicitly, so it
-  behaves the same on TiDB, which does not enforce foreign keys.
+`src/`, `Dockerfile`, `docker-compose.yml` and `render.yaml` still describe the
+Tomcat/MySQL implementation. They are kept for reference and are not part of the
+Vercel deployment; nothing under `web/` reads them.

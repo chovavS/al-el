@@ -1,0 +1,42 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { submitPredictions } from "@/lib/data/entries";
+import { db } from "@/lib/db";
+import { POSITIONS } from "@/lib/scoring";
+import type { SessionType } from "@/lib/types";
+import { messageOf, requireId } from "@/lib/validation";
+
+function parseSession(value: unknown): SessionType {
+  return value === "RACE" ? "RACE" : "QUALIFYING";
+}
+
+/** Reads the ten selects into "position -> driver id", skipping empty picks. */
+function readPicks(formData: FormData): Map<number, number> {
+  const picks = new Map<number, number>();
+  for (const position of POSITIONS) {
+    const raw = formData.get(`position_${position}`);
+    const text = typeof raw === "string" ? raw.trim() : "";
+    if (text.length > 0) {
+      picks.set(position, Number(text));
+    }
+  }
+  return picks;
+}
+
+export async function submitPredictionAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const raceId = requireId(formData.get("raceId"), "race");
+  const session = parseSession(formData.get("session"));
+  const target = `/predict?raceId=${raceId}&session=${session}`;
+
+  let destination: string;
+  try {
+    await submitPredictions(db, user.userId, raceId, session, readPicks(formData));
+    destination = `${target}&saved=1`;
+  } catch (cause) {
+    destination = `${target}&error=${encodeURIComponent(messageOf(cause))}`;
+  }
+  redirect(destination);
+}

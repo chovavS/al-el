@@ -1,0 +1,58 @@
+import { Pool } from "pg";
+import type { SqlDatabase, SqlRunner } from "./sql";
+
+/**
+ * One pool per server instance. In development Next.js reloads modules, so the
+ * pool is cached on globalThis to avoid leaking connections.
+ */
+const globalForPool = globalThis as unknown as { f1Pool?: Pool };
+
+export function getPool(): Pool {
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    throw new Error("DATABASE_URL is not set. Copy .env.example to .env.local and fill it in.");
+  }
+  if (!globalForPool.f1Pool) {
+    globalForPool.f1Pool = new Pool({
+      connectionString: url,
+      max: Number(process.env.PG_POOL_MAX ?? 3),
+    });
+  }
+  return globalForPool.f1Pool;
+}
+
+const poolRunner: SqlRunner = {
+  async query<R = Record<string, unknown>>(text: string, params?: unknown[]): Promise<R[]> {
+    const result = await getPool().query(text, params);
+    return result.rows as R[];
+  },
+};
+
+/**
+ * The application database. A transaction takes one pooled client so every
+ * statement inside it runs on the same connection.
+ */
+export const db: SqlDatabase = {
+  query: poolRunner.query,
+
+  async transaction<T>(work: (tx: SqlRunner) => Promise<T>): Promise<T> {
+    const client = await getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const runner: SqlRunner = {
+        async query<R = Record<string, unknown>>(text: string, params?: unknown[]): Promise<R[]> {
+          const result = await client.query(text, params);
+          return result.rows as R[];
+        },
+      };
+      const value = await work(runner);
+      await client.query("COMMIT");
+      return value;
+    } catch (cause) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw cause;
+    } finally {
+      client.release();
+    }
+  },
+};
