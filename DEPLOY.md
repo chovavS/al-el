@@ -53,14 +53,24 @@ exact full name, so keep the seed spelling if you use it.
 
 ## 4. Register and become an admin
 
-Open the deployment URL and register an account. Then promote it once, from the
-**SQL Editor** in the Neon console:
+Open the deployment URL and register an account. Then promote it with the
+script, which uses the same `pg` driver and the same `DATABASE_URL` as the app,
+so no `psql` or SQL editor is needed:
+
+```bash
+cd web
+DATABASE_URL="<pooled Neon URL with ?sslmode=require>" bun run make-admin <your-username>
+```
+
+It prints `… is now an administrator.` and exits non-zero, naming close matches,
+if no account has that exact username. Sign out and back in: the admin flag is
+read when the session is created.
+
+The equivalent by hand, from the **SQL Editor** in the Neon console, is:
 
 ```sql
 UPDATE users SET is_admin = TRUE WHERE username = '<your-username>';
 ```
-
-Sign out and back in: the admin flag is read when the session is created.
 
 ## Local runs
 

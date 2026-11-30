@@ -9,7 +9,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "verify:db": "bun scripts/verify-db.ts",
-    "db:load": "bun scripts/load-db.ts"
+    "db:load": "bun scripts/load-db.ts",
+    "make-admin": "bun scripts/make-admin.ts"
   },
   "dependencies": {
     "next": "^15.5.0",
