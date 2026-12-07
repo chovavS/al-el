@@ -43,3 +43,17 @@ export function statusLabel(status: RaceStatus): string {
 export function isOpenForPredictions(status: RaceStatus): boolean {
   return status === "OPEN";
 }
+
+/**
+ * Predictions close when the session they are about starts. The status alone is
+ * not enough: a race that has already run must stay unpredicted even if an
+ * admin has not flipped it to CLOSED yet.
+ */
+export function isPredictionWindowOpen(
+  race: { qualifyingDate: Date; raceDate: Date },
+  session: SessionType,
+  now: Date = new Date(),
+): boolean {
+  const deadline = session === "QUALIFYING" ? race.qualifyingDate : race.raceDate;
+  return deadline.getTime() > now.getTime();
+}

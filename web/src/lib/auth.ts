@@ -1,14 +1,15 @@
 import { redirect } from "next/navigation";
-import { readSessionUser } from "./session";
+import { readSession } from "./session";
 import type { SessionUser } from "./types";
 
 /** Every page that needs a signed-in user calls this first. */
 export async function requireUser(): Promise<SessionUser> {
-  const user = await readSessionUser();
-  if (!user) {
-    redirect("/login");
+  const session = await readSession();
+  if (!session.user) {
+    // An expired cookie gets an explanation; a visitor who never signed in does not.
+    redirect(session.expired ? "/login?expired=1" : "/login");
   }
-  return user;
+  return session.user;
 }
 
 /**

@@ -7,9 +7,24 @@ import { pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
  * copied from the old MySQL database keep their passwords.
  */
 const PREFIX = "pbkdf2_sha256";
-const ITERATIONS = 120_000;
+/** Current work factor. Older hashes keep working: their count is stored in them. */
+export const PASSWORD_ITERATIONS = 600_000;
+const ITERATIONS = PASSWORD_ITERATIONS;
 const SALT_BYTES = 16;
 const KEY_BYTES = 32;
+
+/** True when a stored hash was made with fewer iterations than the current rule. */
+export function hashNeedsUpgrade(storedHash: string | null): boolean {
+  if (!storedHash) {
+    return false;
+  }
+  const parts = storedHash.split("$");
+  if (parts.length !== 4 || parts[0] !== PREFIX) {
+    return false;
+  }
+  const iterations = Number(parts[1]);
+  return Number.isInteger(iterations) && iterations > 0 && iterations < ITERATIONS;
+}
 
 export function hashPassword(rawPassword: string): string {
   const salt = randomBytes(SALT_BYTES);

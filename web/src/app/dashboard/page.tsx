@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { Flash, single } from "@/components/Flash";
+import { PageFailure } from "@/components/PageFailure";
 import { requireUser } from "@/lib/auth";
 import { findProfile } from "@/lib/data/accounts";
 import { predictionsForUserRace } from "@/lib/data/entries";
 import { listRaces, nextOpenRace } from "@/lib/data/races";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
-import { isOpenForPredictions, sessionLabel, statusLabel } from "@/lib/scoring";
+import { readPage } from "@/lib/page-safety";
+import { isPredictionWindowOpen, sessionLabel, statusLabel } from "@/lib/scoring";
 
 export const metadata = { title: "Dashboard · F1 Fantasy" };
 
@@ -18,10 +20,19 @@ export default async function DashboardPage({
   const user = await requireUser();
   const params = await searchParams;
 
-  const profile = await findProfile(db, user.userId);
-  const races = await listRaces(db);
-  const openRace = await nextOpenRace(db);
-  const myPredictions = openRace ? await predictionsForUserRace(db, user.userId, openRace.raceId) : [];
+  const loaded = await readPage(async () => {
+    const [profile, races, openRace] = await Promise.all([
+      findProfile(db, user.userId),
+      listRaces(db),
+      nextOpenRace(db),
+    ]);
+    const myPredictions = openRace ? await predictionsForUserRace(db, user.userId, openRace.raceId) : [];
+    return { profile, races, openRace, myPredictions };
+  });
+  if (!loaded.ok) {
+    return <PageFailure message={loaded.message} />;
+  }
+  const { profile, races, openRace, myPredictions } = loaded.data;
 
   return (
     <>
@@ -93,7 +104,10 @@ export default async function DashboardPage({
               </tr>
             </thead>
             <tbody>
-              {races.map((race) => (
+              {races.map((race) => {
+                const qualifyingOpen = race.status === "OPEN" && isPredictionWindowOpen(race, "QUALIFYING");
+                const raceOpen = race.status === "OPEN" && isPredictionWindowOpen(race, "RACE");
+                return (
                 <tr key={race.raceId}>
                   <td>{race.trackName}</td>
                   <td>{formatDateTime(race.qualifyingDate)}</td>
@@ -102,18 +116,16 @@ export default async function DashboardPage({
                     <span className={`badge badge-${race.status}`}>{statusLabel(race.status)}</span>
                   </td>
                   <td>
-                    {isOpenForPredictions(race.status) ? (
-                      <>
-                        <Link href={`/predict?raceId=${race.raceId}&session=QUALIFYING`}>Qualifying</Link>
-                        {" · "}
-                        <Link href={`/predict?raceId=${race.raceId}&session=RACE`}>Race</Link>
-                      </>
-                    ) : (
-                      <span className="muted">Closed</span>
-                    )}
+                    {qualifyingOpen ? (
+                      <Link href={`/predict?raceId=${race.raceId}&session=QUALIFYING`}>Qualifying</Link>
+                    ) : null}
+                    {qualifyingOpen && raceOpen ? " · " : null}
+                    {raceOpen ? <Link href={`/predict?raceId=${race.raceId}&session=RACE`}>Race</Link> : null}
+                    {!qualifyingOpen && !raceOpen ? <span className="muted">Closed</span> : null}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}

@@ -5,7 +5,8 @@ import type { SessionUser } from "./types";
 
 /** Signed, http-only cookie - the browser can hold it but cannot read or forge it. */
 const COOKIE_NAME = "f1_session";
-const MAX_AGE_SECONDS = 30 * 60;
+/** Long enough to fill in ten picks without being signed out halfway through. */
+const MAX_AGE_SECONDS = 12 * 60 * 60;
 
 interface CookiePayload extends SessionUser {
   expiresAt: number;
@@ -67,9 +68,22 @@ function decode(token: string | undefined): SessionUser | null {
   }
 }
 
-export async function readSessionUser(): Promise<SessionUser | null> {
+export interface SessionState {
+  user: SessionUser | null;
+  /** A cookie was present but unusable, usually because it expired. */
+  expired: boolean;
+}
+
+/** Tells a visitor who never signed in apart from one whose session ran out. */
+export async function readSession(): Promise<SessionState> {
   const store = await cookies();
-  return decode(store.get(COOKIE_NAME)?.value);
+  const token = store.get(COOKIE_NAME)?.value;
+  const user = decode(token);
+  return { user, expired: Boolean(token) && user === null };
+}
+
+export async function readSessionUser(): Promise<SessionUser | null> {
+  return (await readSession()).user;
 }
 
 export async function startSession(user: SessionUser): Promise<void> {

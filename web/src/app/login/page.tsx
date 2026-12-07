@@ -23,7 +23,13 @@ export default async function LoginPage({
         <p className="muted">Predict the top 10 of every session and climb the leaderboard.</p>
       </section>
 
-      <Flash error={single(params.error)} message={single(params.message)} />
+      <Flash
+        error={single(params.error)}
+        message={
+          single(params.message) ??
+          (single(params.expired) ? "Your session expired. Sign in again to continue." : undefined)
+        }
+      />
 
       <section className="card auth-card">
         <form action={loginAction} className="stacked-form">

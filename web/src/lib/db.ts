@@ -14,10 +14,19 @@ export function getPool(): Pool {
     throw new ConfigurationError("The database is not configured: DATABASE_URL is missing on this server.");
   }
   if (!globalForPool.f1Pool) {
-    globalForPool.f1Pool = new Pool({
+    const pool = new Pool({
       connectionString: url,
       max: Number(process.env.PG_POOL_MAX ?? 3),
+      // A hung database must fail with an error, not leave the request waiting.
+      connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS ?? 10_000),
+      idleTimeoutMillis: 30_000,
     });
+    // An idle client can fail on its own (database restart, dropped network).
+    // Without a listener that event would take the whole server process down.
+    pool.on("error", (cause) => {
+      console.error("An idle database connection failed", cause);
+    });
+    globalForPool.f1Pool = pool;
   }
   return globalForPool.f1Pool;
 }

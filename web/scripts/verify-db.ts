@@ -10,10 +10,11 @@ import { fileURLToPath } from "node:url";
 import type { SqlDatabase, SqlRunner } from "../src/lib/sql";
 import { findProfile, loginUser, registerUser, topPlayers } from "../src/lib/data/accounts";
 import { createDriver, listDrivers } from "../src/lib/data/drivers";
-import { deleteRace, findRace, listRaces, nextOpenRace } from "../src/lib/data/races";
+import { createRace, deleteRace, findRace, listRaces, nextOpenRace } from "../src/lib/data/races";
 import { predictionsForUserRace, replaceResults, submitPredictions } from "../src/lib/data/entries";
 import { scoreRace } from "../src/lib/data/scoring-run";
-import { hashPassword, verifyPassword } from "../src/lib/password";
+import { PASSWORD_ITERATIONS, hashPassword, verifyPassword } from "../src/lib/password";
+import { matchRound } from "../src/lib/f1api";
 import { pointsFor } from "../src/lib/scoring";
 
 const client = new PGlite();
@@ -61,6 +62,10 @@ async function main(): Promise<void> {
   console.log("schema and seed");
   check("22 drivers", (await listDrivers(database)).length === 22);
   check("23 races", (await listRaces(database)).length === 23);
+  check(
+    "a finished season leaves nothing open",
+    (await listRaces(database)).every((race) => race.status !== "OPEN"),
+  );
 
   console.log("accounts");
   const alice = await registerUser(database, "alice_f1", "Alice@Example.com", "Str0ngPass!");
@@ -81,20 +86,35 @@ async function main(): Promise<void> {
     ),
   );
   check("correct password accepted", (await loginUser(database, "alice_f1", "Str0ngPass!")).userId === alice.userId);
+  check("sign in ignores upper case", (await loginUser(database, "ALICE_F1", "Str0ngPass!")).userId === alice.userId);
+  check(
+    "a name that differs only by case is taken",
+    await registerUser(database, "Alice_F1", "case@example.com", "Str0ngPass!").then(
+      () => false,
+      () => true,
+    ),
+  );
 
   console.log("password format");
   const hash = hashPassword("Str0ngPass!");
-  check("self-describing hash", hash.startsWith("pbkdf2_sha256$120000$"));
+  check("self-describing hash", hash.startsWith(`pbkdf2_sha256$${PASSWORD_ITERATIONS}$`));
   check("round trip", verifyPassword("Str0ngPass!", hash));
   check("wrong password fails", !verifyPassword("nope", hash));
   check("garbage hash fails", !verifyPassword("Str0ngPass!", "not-a-hash"));
 
   console.log("predictions");
-  const race = await nextOpenRace(database);
-  if (race === null) {
-    throw new Error("The seed must leave at least one race OPEN.");
-  }
   const drivers = await listDrivers(database);
+  const raceId = await createRace(database, {
+    trackName: "Probe Grand Prix",
+    qualifyingDate: "2030-03-07T10:00",
+    raceDate: "2030-03-08T10:00",
+    status: "OPEN",
+  });
+  const race = await findRace(database, raceId);
+  if (race === null) {
+    throw new Error("The probe race was not created.");
+  }
+  check("the next open race is the future one", (await nextOpenRace(database))?.raceId === raceId);
   const picks = new Map<number, number>();
   for (let position = 1; position <= 10; position += 1) {
     picks.set(position, drivers[position - 1].driverId);
@@ -110,6 +130,23 @@ async function main(): Promise<void> {
       () => true,
     ),
   );
+
+  console.log("prediction window");
+  const pastRaceId = await createRace(database, {
+    trackName: "Past Grand Prix",
+    qualifyingDate: "2020-03-07T10:00",
+    raceDate: "2020-03-08T10:00",
+    status: "OPEN",
+  });
+  check(
+    "a race that has already run cannot be predicted",
+    await submitPredictions(database, alice.userId, pastRaceId, "RACE", new Map([[1, drivers[0].driverId]])).then(
+      () => false,
+      () => true,
+    ),
+  );
+  check("a past open race is not offered as next", (await nextOpenRace(database))?.raceId === raceId);
+  await deleteRace(database, pastRaceId);
 
   console.log("results and scoring");
   const actual = new Map<number, number>();
@@ -139,6 +176,20 @@ async function main(): Promise<void> {
   check("one off 5", pointsFor(3, 4) === 5);
   check("two off 2", pointsFor(3, 5) === 2);
   check("miss 0", pointsFor(3, 6) === 0);
+
+  console.log("F1 calendar matching");
+  const calendar = [
+    { round: 1, raceName: "Australian Grand Prix", circuitName: "Albert Park Grand Prix Circuit" },
+    { round: 9, raceName: "British Grand Prix", circuitName: "Silverstone Circuit" },
+    { round: 12, raceName: "Dutch Grand Prix", circuitName: "Circuit Park Zandvoort" },
+    { round: 13, raceName: "Italian Grand Prix", circuitName: "Autodromo Nazionale di Monza" },
+    { round: 21, raceName: "Las Vegas Grand Prix", circuitName: "Las Vegas Strip Street Circuit" },
+  ];
+  check("Silverstone is round 9", matchRound(calendar, "Silverstone Circuit")?.round === 9);
+  check("Zandvoort is matched by its words", matchRound(calendar, "Circuit Zandvoort")?.round === 12);
+  check("Monza is matched without the 'di'", matchRound(calendar, "Autodromo Nazionale Monza")?.round === 13);
+  check("Las Vegas is matched", matchRound(calendar, "Las Vegas Strip Circuit")?.round === 21);
+  check("an unknown track has no round", matchRound(calendar, "Moon Base Circuit") === null);
 
   console.log("race deletion");
   await deleteRace(database, race.raceId);

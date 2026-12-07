@@ -1,4 +1,4 @@
-import type { SqlRunner } from "../sql";
+import type { SqlDatabase, SqlRunner } from "../sql";
 import type { Race, RaceStatus } from "../types";
 import { RACE_STATUSES } from "../types";
 import { requireText, ValidationError } from "../validation";
@@ -35,14 +35,19 @@ export async function findRace(database: SqlRunner, raceId: number): Promise<Rac
   return rows[0] ? toRace(rows[0]) : null;
 }
 
-/** The race the dashboard offers first: the soonest one that still accepts predictions. */
-export async function nextOpenRace(database: SqlRunner): Promise<Race | null> {
+/**
+ * The race the dashboard offers first: the soonest one that still accepts
+ * predictions. A race whose race date has passed is never offered, even if it
+ * is still marked OPEN.
+ */
+export async function nextOpenRace(database: SqlRunner, now: Date = new Date()): Promise<Race | null> {
   const rows = await database.query<RaceRow>(
     `SELECT ${RACE_COLUMNS}
        FROM races
-      WHERE status = 'OPEN'
+      WHERE status = 'OPEN' AND race_date > $1
       ORDER BY race_date ASC, race_id ASC
       LIMIT 1`,
+    [now.toISOString()],
   );
   return rows[0] ? toRace(rows[0]) : null;
 }
@@ -128,19 +133,20 @@ export async function setRaceStatus(database: SqlRunner, raceId: number, status:
 }
 
 /**
- * Deletes the race together with everything that points at it. The schema also
- * declares ON DELETE CASCADE, but deleting explicitly keeps the behaviour the
- * same on databases that do not enforce foreign keys.
+ * Deletes the race together with everything that points at it, in one
+ * transaction: a failure halfway leaves the database untouched.
  */
-export async function deleteRace(database: SqlRunner, raceId: number): Promise<void> {
-  const existing = await database.query("SELECT race_id FROM races WHERE race_id = $1", [raceId]);
-  if (existing.length === 0) {
-    throw new ValidationError("That race no longer exists.");
-  }
-  await database.query("DELETE FROM predictions WHERE race_id = $1", [raceId]);
-  await database.query("DELETE FROM official_results WHERE race_id = $1", [raceId]);
-  await database.query("DELETE FROM races WHERE race_id = $1", [raceId]);
-  await recalculateAllTotals(database);
+export async function deleteRace(database: SqlDatabase, raceId: number): Promise<void> {
+  await database.transaction(async (tx) => {
+    const existing = await tx.query("SELECT race_id FROM races WHERE race_id = $1", [raceId]);
+    if (existing.length === 0) {
+      throw new ValidationError("That race no longer exists.");
+    }
+    await tx.query("DELETE FROM predictions WHERE race_id = $1", [raceId]);
+    await tx.query("DELETE FROM official_results WHERE race_id = $1", [raceId]);
+    await tx.query("DELETE FROM races WHERE race_id = $1", [raceId]);
+    await recalculateAllTotals(tx);
+  });
 }
 
 /** Total points are always the sum of the predictions, never a drifting counter. */

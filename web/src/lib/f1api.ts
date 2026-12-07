@@ -40,6 +40,107 @@ export function normalizeName(name: string): string {
     .trim();
 }
 
+export interface ApiRound {
+  round: number;
+  raceName: string;
+  circuitName: string;
+}
+
+interface ErgastScheduleRace {
+  round?: string;
+  raceName?: string;
+  Circuit?: { circuitName?: string };
+}
+
+interface ErgastScheduleResponse {
+  MRData?: { RaceTable?: { Races?: ErgastScheduleRace[] } };
+}
+
+/** The calendar the API publishes for a season, one entry per round. */
+export async function fetchSeasonSchedule(season: number): Promise<ApiRound[]> {
+  const url = `${BASE_URL}/${season}/?format=json`;
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    headers: { accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`The F1 API answered ${response.status} for the ${season} schedule.`);
+  }
+
+  const payload = (await response.json()) as ErgastScheduleResponse;
+  const races = payload.MRData?.RaceTable?.Races ?? [];
+  const rounds: ApiRound[] = [];
+  for (const race of races) {
+    const round = Number(race.round);
+    const raceName = (race.raceName ?? "").trim();
+    const circuitName = (race.Circuit?.circuitName ?? "").trim();
+    if (!Number.isInteger(round) || round <= 0 || circuitName.length === 0) {
+      continue;
+    }
+    rounds.push({ round, raceName, circuitName });
+  }
+
+  if (rounds.length === 0) {
+    throw new Error(`The F1 API has no ${season} calendar.`);
+  }
+  return rounds;
+}
+
+function significantTokens(name: string): string[] {
+  return normalizeName(name)
+    .split(" ")
+    .filter((token) => token.length > 2);
+}
+
+/** Words every circuit name may carry, so they alone never identify a track. */
+const GENERIC_TOKENS = new Set([
+  "circuit",
+  "autodromo",
+  "autodrome",
+  "international",
+  "grand",
+  "prix",
+  "street",
+  "raceway",
+  "speedway",
+  "motorsport",
+  "park",
+]);
+
+function identifiesTrack(token: string): boolean {
+  return !GENERIC_TOKENS.has(token);
+}
+
+/**
+ * Finds the round a track belongs to. The API and the seed do not always spell
+ * a circuit the same way (“Circuit Zandvoort” against “Circuit Park
+ * Zandvoort”, “Monza” against “Autodromo Nazionale di Monza”), so the names are
+ * compared by their significant words instead of character for character.
+ */
+export function matchRound(schedule: ApiRound[], trackName: string): ApiRound | null {
+  const wanted = significantTokens(trackName);
+  if (wanted.length === 0) {
+    return null;
+  }
+
+  let best: { round: ApiRound; score: number } | null = null;
+  for (const candidate of schedule) {
+    const actual = significantTokens(candidate.circuitName);
+    const shared = wanted.filter((token) => actual.includes(token));
+    // A shared "Circuit" or "Grand Prix" is not enough to say these are the same track.
+    if (shared.length === 0 || !shared.some(identifiesTrack)) {
+      continue;
+    }
+    const contains = normalizeName(candidate.circuitName).includes(normalizeName(trackName));
+    const score = shared.filter(identifiesTrack).length * 2 + (contains ? 3 : 0);
+    if (!best || score > best.score) {
+      best = { round: candidate, score };
+    }
+  }
+  return best ? best.round : null;
+}
+
 export async function fetchSessionResults(
   season: number,
   round: number,

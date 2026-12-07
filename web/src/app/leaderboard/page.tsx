@@ -1,10 +1,16 @@
+import { PageFailure } from "@/components/PageFailure";
 import { topPlayers } from "@/lib/data/accounts";
 import { db } from "@/lib/db";
+import { readPage } from "@/lib/page-safety";
 
 export const metadata = { title: "Leaderboard · F1 Fantasy" };
 
 export default async function LeaderboardPage() {
-  const board = await topPlayers(db, 10);
+  const loaded = await readPage(() => topPlayers(db, 10));
+  if (!loaded.ok) {
+    return <PageFailure message={loaded.message} />;
+  }
+  const board = loaded.data;
 
   return (
     <>

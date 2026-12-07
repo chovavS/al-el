@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { submitPredictionAction } from "@/app/actions/predictions";
 import { Flash, single } from "@/components/Flash";
+import { PageFailure } from "@/components/PageFailure";
 import { requireUser } from "@/lib/auth";
 import { listDrivers } from "@/lib/data/drivers";
 import { existingPicks } from "@/lib/data/entries";
 import { findRace } from "@/lib/data/races";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
-import { POSITIONS, sessionLabel } from "@/lib/scoring";
+import { readPage } from "@/lib/page-safety";
+import { POSITIONS, isPredictionWindowOpen, sessionLabel } from "@/lib/scoring";
 import type { SessionType } from "@/lib/types";
 
 export const metadata = { title: "Prediction · F1 Fantasy" };
@@ -50,9 +52,15 @@ export default async function PredictPage({
     );
   }
 
-  const drivers = await listDrivers(db);
-  const picks = await existingPicks(db, user.userId, race.raceId, session);
-  const isOpen = race.status === "OPEN";
+  const loaded = await readPage(async () => ({
+    drivers: await listDrivers(db),
+    picks: await existingPicks(db, user.userId, race.raceId, session),
+  }));
+  if (!loaded.ok) {
+    return <PageFailure message={loaded.message} />;
+  }
+  const { drivers, picks } = loaded.data;
+  const isOpen = race.status === "OPEN" && isPredictionWindowOpen(race, session);
 
   return (
     <>
@@ -68,7 +76,15 @@ export default async function PredictPage({
 
       <Flash message={single(params.saved) ? "Your prediction was saved." : undefined} error={single(params.error)} />
 
-      {!isOpen ? <p className="notice notice-error">Predictions for this race are closed.</p> : null}
+      {!isOpen ? (
+        <p className="notice notice-error">
+          {race.status !== "OPEN"
+            ? "Predictions for this race are closed."
+            : session === "QUALIFYING"
+              ? "Qualifying for this race has already started, so its predictions are closed."
+              : "This race has already started, so its predictions are closed."}
+        </p>
+      ) : null}
 
       <section className="card">
         <form action={submitPredictionAction}>

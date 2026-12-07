@@ -20,6 +20,10 @@ CREATE TABLE users (
     created_at    timestamptz   NOT NULL DEFAULT now()
 );
 
+-- Usernames are compared without regard to case, so "Alice" and "alice"
+-- cannot both exist and sign-in does not depend on how the name was typed.
+CREATE UNIQUE INDEX users_username_lower_key ON users (lower(username));
+
 -- 2. Drivers -------------------------------------------------------------
 CREATE TABLE drivers (
     driver_id   serial       PRIMARY KEY,

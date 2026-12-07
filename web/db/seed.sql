@@ -36,9 +36,9 @@ INSERT INTO drivers (full_name, team, car_number, image_url) VALUES
     ('Sergio Pérez',        'Cadillac',        11, NULL),
     ('Valtteri Bottas',     'Cadillac',        77, NULL);
 
--- Status is a snapshot: rounds already run are FINISHED, Qatar is CLOSED
--- (its qualifying is done) and Abu Dhabi is the one still open for predictions.
--- Admins change these on /admin/races as the season moves on.
+-- Status is a snapshot of a finished season: every round has run, so nothing
+-- is open for predictions. Add the next round on /admin/races to open one, and
+-- keep these up to date as the season moves on.
 INSERT INTO races (track_name, qualifying_date, race_date, status) VALUES
     ('Albert Park Grand Prix Circuit',  '2026-03-07 05:00:00+00', '2026-03-08 04:00:00+00', 'FINISHED'),
     ('Shanghai International Circuit',  '2026-03-14 07:00:00+00', '2026-03-15 07:00:00+00', 'FINISHED'),
@@ -62,7 +62,7 @@ INSERT INTO races (track_name, qualifying_date, race_date, status) VALUES
     ('Autódromo José Carlos Pace',      '2026-11-07 18:00:00+00', '2026-11-08 17:00:00+00', 'FINISHED'),
     ('Las Vegas Strip Circuit',         '2026-11-21 04:00:00+00', '2026-11-22 04:00:00+00', 'FINISHED'),
     ('Lusail International Circuit',    '2026-11-28 18:00:00+00', '2026-11-29 16:00:00+00', 'CLOSED'),
-    ('Yas Marina Circuit',              '2026-12-05 14:00:00+00', '2026-12-06 13:00:00+00', 'OPEN');
+    ('Yas Marina Circuit',              '2026-12-05 14:00:00+00', '2026-12-06 13:00:00+00', 'CLOSED');
 
 -- Promote your own account to administrator after registering in the UI:
 -- UPDATE users SET is_admin = TRUE WHERE username = 'your_username';

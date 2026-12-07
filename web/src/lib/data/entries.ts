@@ -1,5 +1,5 @@
 import type { SqlDatabase, SqlRunner } from "../sql";
-import { MAX_POSITION, isPredictablePosition } from "../scoring";
+import { MAX_POSITION, isPredictablePosition, isPredictionWindowOpen } from "../scoring";
 import { listDrivers } from "./drivers";
 import { findRace } from "./races";
 import { ValidationError } from "../validation";
@@ -88,6 +88,13 @@ export async function submitPredictions(
     }
     if (race.status !== "OPEN") {
       throw new ValidationError("Predictions for this race are closed.");
+    }
+    if (!isPredictionWindowOpen(race, session)) {
+      throw new ValidationError(
+        session === "QUALIFYING"
+          ? "Qualifying for this race has already started, so its predictions are closed."
+          : "This race has already started, so its predictions are closed.",
+      );
     }
     const knownDrivers = new Set((await listDrivers(tx)).map((driver) => driver.driverId));
     for (const driverId of picks.values()) {

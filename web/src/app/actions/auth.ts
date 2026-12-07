@@ -1,8 +1,10 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { loginUser, registerUser } from "@/lib/data/accounts";
 import { db } from "@/lib/db";
+import { THROTTLE_MESSAGE, clearFailures, isThrottled, recordFailure } from "@/lib/rate-limit";
 import { endSession, startSession } from "@/lib/session";
 import { messageOf, ValidationError } from "@/lib/validation";
 
@@ -11,14 +13,31 @@ function backTo(path: string, error: unknown, keep?: Record<string, string>): st
   return `${path}?${params.toString()}`;
 }
 
+/** One bucket per address and name, so one attacker cannot lock out everyone. */
+async function attemptKey(username: string): Promise<string> {
+  const store = await headers();
+  const forwarded = (store.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  const address = forwarded || store.get("x-real-ip") || "local";
+  return `${address}|${username.trim().toLowerCase()}`;
+}
+
 export async function loginAction(formData: FormData): Promise<void> {
   const username = String(formData.get("username") ?? "");
+  const key = await attemptKey(username);
   let destination: string;
   try {
-    const user = await loginUser(db, username, formData.get("password"));
-    await startSession(user);
-    destination = "/dashboard";
+    if (isThrottled(key)) {
+      destination = backTo("/login", new ValidationError(THROTTLE_MESSAGE), { username });
+    } else {
+      const user = await loginUser(db, username, formData.get("password"));
+      clearFailures(key);
+      await startSession(user);
+      destination = "/dashboard";
+    }
   } catch (cause) {
+    if (cause instanceof ValidationError) {
+      recordFailure(key);
+    }
     destination = backTo("/login", cause, { username });
   }
   redirect(destination);

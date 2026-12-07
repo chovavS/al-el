@@ -27,8 +27,16 @@ export function ImportForm({ raceId }: { raceId: number }) {
         <input id="import-season" name="season" type="number" min={1950} max={2100} defaultValue={2026} required />
       </div>
       <div>
-        <label htmlFor="import-round">Round</label>
-        <input id="import-round" name="round" type="number" min={1} max={40} defaultValue={1} required />
+        <label htmlFor="import-round">Round (optional)</label>
+        <input
+          id="import-round"
+          name="round"
+          type="number"
+          min={1}
+          max={40}
+          placeholder="from the F1 calendar"
+        />
+        <span className="muted">Leave empty to use the round the F1 calendar lists for this track.</span>
       </div>
       <div>
         <label htmlFor="import-session">Session</label>

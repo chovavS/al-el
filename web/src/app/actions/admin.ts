@@ -6,9 +6,9 @@ import { requireAdmin } from "@/lib/auth";
 import { createDriver, deleteDriver, listDrivers, updateDriver } from "@/lib/data/drivers";
 import { replaceResults } from "@/lib/data/entries";
 import { scoreRace } from "@/lib/data/scoring-run";
-import { createRace, deleteRace, parseStatus, setRaceStatus, updateRace } from "@/lib/data/races";
+import { createRace, deleteRace, findRace, parseStatus, setRaceStatus, updateRace } from "@/lib/data/races";
 import { db } from "@/lib/db";
-import { fetchSessionResults, normalizeName } from "@/lib/f1api";
+import { fetchSeasonSchedule, fetchSessionResults, matchRound, normalizeName } from "@/lib/f1api";
 import { MAX_POSITION } from "@/lib/scoring";
 import type { SessionType } from "@/lib/types";
 import { messageOf, requireId, requireInt, ValidationError } from "@/lib/validation";
@@ -178,7 +178,31 @@ export async function importResultsAction(formData: FormData): Promise<void> {
   let destination: string;
   try {
     const season = requireInt(formData.get("season"), "Season", 1950, 2100);
-    const round = requireInt(formData.get("round"), "Round", 1, 40);
+    const race = await findRace(db, raceId);
+    if (!race) {
+      throw new ValidationError("That race no longer exists.");
+    }
+
+    // The API's calendar says which round this circuit is, so a mismatched
+    // round number can no longer overwrite the wrong race's results.
+    const schedule = await fetchSeasonSchedule(season);
+    const listed = matchRound(schedule, race.trackName);
+    if (!listed) {
+      throw new ValidationError(
+        `The F1 API calendar for ${season} has no circuit matching "${race.trackName}". Check the track name on the races page.`,
+      );
+    }
+    const roundText = String(formData.get("round") ?? "").trim();
+    if (roundText.length > 0) {
+      const chosen = requireInt(roundText, "Round", 1, 40);
+      if (chosen !== listed.round) {
+        const other = schedule.find((entry) => entry.round === chosen);
+        throw new ValidationError(
+          `Round ${chosen} of ${season} is ${other?.raceName ?? "a different race"}, but "${race.trackName}" is round ${listed.round} (${listed.raceName}). Clear the round field to use ${listed.round}.`,
+        );
+      }
+    }
+    const round = listed.round;
     const apiResults = await fetchSessionResults(season, round, session);
 
     const byName = new Map((await listDrivers(db)).map((driver) => [normalizeName(driver.fullName), driver.driverId]));
@@ -201,7 +225,8 @@ export async function importResultsAction(formData: FormData): Promise<void> {
     await replaceResults(db, raceId, session, positions);
     destination = flash(
       target,
-      `${positions.size} results imported.` + (unmatched.length > 0 ? ` Not matched: ${unmatched.join(", ")}.` : ""),
+      `${positions.size} results imported from ${season} round ${round} (${listed.raceName}).` +
+        (unmatched.length > 0 ? ` Not matched: ${unmatched.join(", ")}.` : ""),
     );
   } catch (cause) {
     destination = failure(target, cause);

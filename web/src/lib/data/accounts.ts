@@ -1,5 +1,5 @@
 import type { SqlRunner } from "../sql";
-import { hashPassword, verifyPassword } from "../password";
+import { hashNeedsUpgrade, hashPassword, verifyPassword } from "../password";
 import { requireEmail, requirePassword, requireUsername, ValidationError } from "../validation";
 import type { LeaderboardEntry, Profile, SessionUser } from "../types";
 
@@ -48,13 +48,20 @@ export async function loginUser(
     throw new ValidationError("Wrong username or password.");
   }
 
+  // Usernames are compared without regard to case, so "Alice" signs in as "alice".
   const rows = await database.query<CredentialRow>(
-    "SELECT user_id, username, password_hash, is_admin FROM users WHERE username = $1",
+    "SELECT user_id, username, password_hash, is_admin FROM users WHERE lower(username) = lower($1)",
     [username],
   );
   const credential = rows[0];
   if (!credential || !verifyPassword(password, credential.password_hash)) {
     throw new ValidationError("Wrong username or password.");
+  }
+  if (hashNeedsUpgrade(credential.password_hash)) {
+    await database.query("UPDATE users SET password_hash = $2 WHERE user_id = $1", [
+      credential.user_id,
+      hashPassword(password),
+    ]);
   }
   return {
     userId: credential.user_id,
@@ -64,7 +71,7 @@ export async function loginUser(
 }
 
 async function usernameExists(database: SqlRunner, username: string): Promise<boolean> {
-  const rows = await database.query("SELECT 1 FROM users WHERE username = $1", [username]);
+  const rows = await database.query("SELECT 1 FROM users WHERE lower(username) = lower($1)", [username]);
   return rows.length > 0;
 }
 
