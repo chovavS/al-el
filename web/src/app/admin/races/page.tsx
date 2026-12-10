@@ -3,6 +3,9 @@ import { Flash, single } from "@/components/Flash";
 import { listRaces } from "@/lib/data/races";
 import { db } from "@/lib/db";
 import { formatDateTime, toDateTimeLocalValue } from "@/lib/format";
+import { translator } from "@/lib/i18n";
+import { readLocale } from "@/lib/locale";
+import { statusLabel } from "@/lib/scoring";
 import { RACE_STATUSES } from "@/lib/types";
 
 export const metadata = { title: "Races · Admin" };
@@ -13,63 +16,63 @@ export default async function AdminRacesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
+  const locale = await readLocale();
+  const t = translator(locale);
   const races = await listRaces(db);
 
   return (
     <>
       <section className="page-heading">
-        <h1>Races</h1>
-        <p className="muted">
-          Dates and times are in UTC. A race must be <strong>Open</strong> before players can predict it.
-        </p>
+        <h1>{t("adminRaces.heading")}</h1>
+        <p className="muted">{t("adminRaces.lead")}</p>
       </section>
 
       <Flash error={single(params.error)} message={single(params.message)} />
 
       <section className="card">
-        <h2>Add a race</h2>
+        <h2>{t("adminRaces.add")}</h2>
         <form action={saveRaceAction} className="grid-form">
           <div>
-            <label htmlFor="new-track">Track</label>
+            <label htmlFor="new-track">{t("common.track")}</label>
             <input id="new-track" name="trackName" maxLength={120} required />
           </div>
           <div>
-            <label htmlFor="new-qualifying">Qualifying (UTC)</label>
+            <label htmlFor="new-qualifying">{t("adminRaces.qualifyingUtc")}</label>
             <input id="new-qualifying" name="qualifyingDate" type="datetime-local" required />
           </div>
           <div>
-            <label htmlFor="new-race">Race (UTC)</label>
+            <label htmlFor="new-race">{t("adminRaces.raceUtc")}</label>
             <input id="new-race" name="raceDate" type="datetime-local" required />
           </div>
           <div>
-            <label htmlFor="new-status">Status</label>
+            <label htmlFor="new-status">{t("common.status")}</label>
             <select id="new-status" name="status" defaultValue="OPEN">
               {RACE_STATUSES.map((status) => (
                 <option key={status} value={status}>
-                  {status}
+                  {statusLabel(status, locale)}
                 </option>
               ))}
             </select>
           </div>
           <div>
             <button type="submit" className="primary-button">
-              Add race
+              {t("adminRaces.addButton")}
             </button>
           </div>
         </form>
       </section>
 
       <section className="card">
-        <h2>Calendar ({races.length})</h2>
+        <h2>{t("adminRaces.calendar", { count: races.length })}</h2>
         {races.length === 0 ? (
-          <p className="muted">No races yet.</p>
+          <p className="muted">{t("adminRaces.empty")}</p>
         ) : (
           <table className="data-table">
             <thead>
               <tr>
-                <th>Race</th>
-                <th>Status</th>
-                <th>Delete</th>
+                <th>{t("common.race")}</th>
+                <th>{t("common.status")}</th>
+                <th>{t("common.delete")}</th>
               </tr>
             </thead>
             <tbody>
@@ -79,7 +82,7 @@ export default async function AdminRacesPage({
                     <form action={saveRaceAction} className="grid-form">
                       <input type="hidden" name="raceId" value={race.raceId} />
                       <div>
-                        <label htmlFor={`track-${race.raceId}`}>Track</label>
+                        <label htmlFor={`track-${race.raceId}`}>{t("common.track")}</label>
                         <input
                           id={`track-${race.raceId}`}
                           name="trackName"
@@ -89,7 +92,7 @@ export default async function AdminRacesPage({
                         />
                       </div>
                       <div>
-                        <label htmlFor={`qualifying-${race.raceId}`}>Qualifying (UTC)</label>
+                        <label htmlFor={`qualifying-${race.raceId}`}>{t("adminRaces.qualifyingUtc")}</label>
                         <input
                           id={`qualifying-${race.raceId}`}
                           name="qualifyingDate"
@@ -99,7 +102,7 @@ export default async function AdminRacesPage({
                         />
                       </div>
                       <div>
-                        <label htmlFor={`race-${race.raceId}`}>Race (UTC)</label>
+                        <label htmlFor={`race-${race.raceId}`}>{t("adminRaces.raceUtc")}</label>
                         <input
                           id={`race-${race.raceId}`}
                           name="raceDate"
@@ -109,20 +112,22 @@ export default async function AdminRacesPage({
                         />
                       </div>
                       <div>
-                        <label htmlFor={`status-${race.raceId}`}>Status</label>
+                        <label htmlFor={`status-${race.raceId}`}>{t("common.status")}</label>
                         <select id={`status-${race.raceId}`} name="status" defaultValue={race.status}>
                           {RACE_STATUSES.map((status) => (
                             <option key={status} value={status}>
-                              {status}
+                              {statusLabel(status, locale)}
                             </option>
                           ))}
                         </select>
                       </div>
                       <div className="button-row">
                         <button type="submit" className="secondary-button">
-                          Save
+                          {t("common.save")}
                         </button>
-                        <span className="muted">Race day {formatDateTime(race.raceDate)}</span>
+                        <span className="muted">
+                          {t("adminRaces.raceDay", { date: formatDateTime(race.raceDate, locale) })}
+                        </span>
                       </div>
                     </form>
                   </td>
@@ -130,7 +135,7 @@ export default async function AdminRacesPage({
                     <form action={deleteRaceAction}>
                       <input type="hidden" name="raceId" value={race.raceId} />
                       <button type="submit" className="danger-button">
-                        Delete
+                        {t("common.delete")}
                       </button>
                     </form>
                   </td>
@@ -142,31 +147,31 @@ export default async function AdminRacesPage({
       </section>
 
       <section className="card">
-        <h2>Close or finish the prediction window</h2>
+        <h2>{t("adminRaces.window")}</h2>
         <form action={setRaceStatusAction} className="grid-form">
           <div>
-            <label htmlFor="status-race">Race</label>
+            <label htmlFor="status-race">{t("common.race")}</label>
             <select id="status-race" name="raceId" required>
               {races.map((race) => (
                 <option key={race.raceId} value={race.raceId}>
-                  {race.trackName} ({race.status})
+                  {race.trackName} ({statusLabel(race.status, locale)})
                 </option>
               ))}
             </select>
           </div>
           <div>
-            <label htmlFor="status-value">New status</label>
+            <label htmlFor="status-value">{t("adminRaces.newStatus")}</label>
             <select id="status-value" name="status" defaultValue="CLOSED">
               {RACE_STATUSES.map((status) => (
                 <option key={status} value={status}>
-                  {status}
+                  {statusLabel(status, locale)}
                 </option>
               ))}
             </select>
           </div>
           <div>
             <button type="submit" className="secondary-button">
-              Change status
+              {t("adminRaces.changeStatus")}
             </button>
           </div>
         </form>

@@ -42,6 +42,8 @@ export interface PredictionView {
   sessionType: SessionType;
   predictedPosition: number;
   driverName: string;
+  driverTeam: string;
+  driverImageUrl: string | null;
   pointsEarned: number;
 }
 
@@ -57,6 +59,15 @@ export interface LeaderboardEntry {
   rank: number;
   username: string;
   totalPoints: number;
+}
+
+export interface UserSummary {
+  userId: number;
+  username: string;
+  email: string;
+  totalPoints: number;
+  isAdmin: boolean;
+  createdAt: Date;
 }
 
 export interface Profile {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Flash, single } from "@/components/Flash";
+import { DriverAvatar } from "@/components/Avatars";
 import { PageFailure } from "@/components/PageFailure";
 import { requireUser } from "@/lib/auth";
 import { findProfile } from "@/lib/data/accounts";
@@ -7,6 +8,8 @@ import { predictionsForUserRace } from "@/lib/data/entries";
 import { listRaces, nextOpenRace } from "@/lib/data/races";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
+import { translator } from "@/lib/i18n";
+import { readLocale } from "@/lib/locale";
 import { readPage } from "@/lib/page-safety";
 import { isPredictionWindowOpen, sessionLabel, statusLabel } from "@/lib/scoring";
 
@@ -19,6 +22,8 @@ export default async function DashboardPage({
 }) {
   const user = await requireUser();
   const params = await searchParams;
+  const locale = await readLocale();
+  const t = translator(locale);
 
   const loaded = await readPage(async () => {
     const [profile, races, openRace] = await Promise.all([
@@ -39,46 +44,59 @@ export default async function DashboardPage({
       <Flash error={single(params.error)} message={single(params.message)} />
 
       <section className="page-heading">
-        <h1>Hello, {user.username}</h1>
+        <h1>{t("dashboard.hello", { name: user.username })}</h1>
         <p className="muted">
-          Your total: <strong className="points">{profile?.totalPoints ?? 0}</strong> points
+          {t("dashboard.yourTotal")} <strong className="points">{profile?.totalPoints ?? 0}</strong>{" "}
+          {t("common.points")}
         </p>
       </section>
 
       {openRace ? (
         <section className="card">
-          <h2>Next race: {openRace.trackName}</h2>
+          <h2>{t("dashboard.nextRace", { track: openRace.trackName })}</h2>
           <p className="muted">
-            Qualifying {formatDateTime(openRace.qualifyingDate)} · Race {formatDateTime(openRace.raceDate)}
+            {t("dashboard.times", {
+              qualifying: formatDateTime(openRace.qualifyingDate, locale),
+              race: formatDateTime(openRace.raceDate, locale),
+            })}
           </p>
           <div className="button-row">
             <Link className="primary-button" href={`/predict?raceId=${openRace.raceId}&session=QUALIFYING`}>
-              Predict qualifying
+              {t("dashboard.predictQualifying")}
             </Link>
             <Link className="primary-button" href={`/predict?raceId=${openRace.raceId}&session=RACE`}>
-              Predict race
+              {t("dashboard.predictRace")}
             </Link>
           </div>
 
-          <h3>Your picks for this race</h3>
+          <h3>{t("dashboard.yourPicks")}</h3>
           {myPredictions.length === 0 ? (
-            <p className="muted">You have not predicted this race yet.</p>
+            <p className="muted">{t("dashboard.noPicks")}</p>
           ) : (
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Session</th>
-                  <th>Position</th>
-                  <th>Driver</th>
-                  <th>Points</th>
+                  <th>{t("common.session")}</th>
+                  <th>{t("common.position")}</th>
+                  <th>{t("common.driver")}</th>
+                  <th>{t("common.points")}</th>
                 </tr>
               </thead>
               <tbody>
                 {myPredictions.map((prediction) => (
                   <tr key={`${prediction.sessionType}-${prediction.predictedPosition}`}>
-                    <td>{sessionLabel(prediction.sessionType)}</td>
+                    <td>{sessionLabel(prediction.sessionType, locale)}</td>
                     <td>{prediction.predictedPosition}</td>
-                    <td>{prediction.driverName}</td>
+                    <td>
+                      <span className="player-cell">
+                        <DriverAvatar
+                          name={prediction.driverName}
+                          team={prediction.driverTeam}
+                          imageUrl={prediction.driverImageUrl}
+                        />
+                        {prediction.driverName}
+                      </span>
+                    </td>
                     <td>{prediction.pointsEarned}</td>
                   </tr>
                 ))}
@@ -89,18 +107,18 @@ export default async function DashboardPage({
       ) : null}
 
       <section className="card">
-        <h2>Race calendar</h2>
+        <h2>{t("dashboard.calendar")}</h2>
         {races.length === 0 ? (
-          <p className="muted">No races have been published yet.</p>
+          <p className="muted">{t("dashboard.noRaces")}</p>
         ) : (
           <table className="data-table">
             <thead>
               <tr>
-                <th>Track</th>
-                <th>Qualifying</th>
-                <th>Race</th>
-                <th>Status</th>
-                <th>Prediction</th>
+                <th>{t("common.track")}</th>
+                <th>{t("common.qualifying")}</th>
+                <th>{t("common.race")}</th>
+                <th>{t("common.status")}</th>
+                <th>{t("common.prediction")}</th>
               </tr>
             </thead>
             <tbody>
@@ -110,18 +128,22 @@ export default async function DashboardPage({
                 return (
                 <tr key={race.raceId}>
                   <td>{race.trackName}</td>
-                  <td>{formatDateTime(race.qualifyingDate)}</td>
-                  <td>{formatDateTime(race.raceDate)}</td>
+                  <td>{formatDateTime(race.qualifyingDate, locale)}</td>
+                  <td>{formatDateTime(race.raceDate, locale)}</td>
                   <td>
-                    <span className={`badge badge-${race.status}`}>{statusLabel(race.status)}</span>
+                    <span className={`badge badge-${race.status}`}>{statusLabel(race.status, locale)}</span>
                   </td>
                   <td>
                     {qualifyingOpen ? (
-                      <Link href={`/predict?raceId=${race.raceId}&session=QUALIFYING`}>Qualifying</Link>
+                      <Link href={`/predict?raceId=${race.raceId}&session=QUALIFYING`}>
+                        {t("session.QUALIFYING")}
+                      </Link>
                     ) : null}
                     {qualifyingOpen && raceOpen ? " · " : null}
-                    {raceOpen ? <Link href={`/predict?raceId=${race.raceId}&session=RACE`}>Race</Link> : null}
-                    {!qualifyingOpen && !raceOpen ? <span className="muted">Closed</span> : null}
+                    {raceOpen ? (
+                      <Link href={`/predict?raceId=${race.raceId}&session=RACE`}>{t("session.RACE")}</Link>
+                    ) : null}
+                    {!qualifyingOpen && !raceOpen ? <span className="muted">{t("common.closed")}</span> : null}
                   </td>
                 </tr>
                 );

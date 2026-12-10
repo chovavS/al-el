@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { loginAction } from "@/app/actions/auth";
 import { Flash, single } from "@/components/Flash";
+import { translator } from "@/lib/i18n";
+import { readLocale } from "@/lib/locale";
 import { readSessionUser } from "@/lib/session";
 
 export const metadata = { title: "Sign in · F1 Fantasy" };
@@ -15,36 +17,34 @@ export default async function LoginPage({
     redirect("/dashboard");
   }
   const params = await searchParams;
+  const t = translator(await readLocale());
 
   return (
     <>
       <section className="page-heading">
-        <h1>Sign in</h1>
-        <p className="muted">Predict the top 10 of every session and climb the leaderboard.</p>
+        <h1>{t("login.heading")}</h1>
+        <p className="muted">{t("login.lead")}</p>
       </section>
 
       <Flash
         error={single(params.error)}
-        message={
-          single(params.message) ??
-          (single(params.expired) ? "Your session expired. Sign in again to continue." : undefined)
-        }
+        message={single(params.message) ?? (single(params.expired) ? t("login.expired") : undefined)}
       />
 
       <section className="card auth-card">
         <form action={loginAction} className="stacked-form">
-          <label htmlFor="username">Username</label>
+          <label htmlFor="username">{t("login.username")}</label>
           <input id="username" name="username" autoComplete="username" defaultValue={single(params.username) ?? ""} required />
 
-          <label htmlFor="password">Password</label>
+          <label htmlFor="password">{t("login.password")}</label>
           <input id="password" name="password" type="password" autoComplete="current-password" required />
 
           <div className="button-row">
             <button type="submit" className="primary-button">
-              Sign in
+              {t("login.submit")}
             </button>
             <Link className="secondary-button" href="/register">
-              Create an account
+              {t("login.create")}
             </Link>
           </div>
         </form>

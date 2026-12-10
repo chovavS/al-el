@@ -16,9 +16,11 @@ export async function predictionsForUserRace(
     session_type: SessionType;
     predicted_position: number;
     full_name: string;
+    team: string;
+    image_url: string | null;
     points_earned: number;
   }>(
-    `SELECT p.session_type, p.predicted_position, d.full_name, p.points_earned
+    `SELECT p.session_type, p.predicted_position, d.full_name, d.team, d.image_url, p.points_earned
        FROM predictions p
        JOIN drivers d ON d.driver_id = p.driver_id
       WHERE p.user_id = $1 AND p.race_id = $2
@@ -29,6 +31,8 @@ export async function predictionsForUserRace(
     sessionType: row.session_type,
     predictedPosition: row.predicted_position,
     driverName: row.full_name,
+    driverTeam: row.team,
+    driverImageUrl: row.image_url,
     pointsEarned: row.points_earned,
   }));
 }

@@ -3,10 +3,13 @@ import { countDrivers } from "@/lib/data/drivers";
 import { countRaces } from "@/lib/data/races";
 import { countPredictions, countResults } from "@/lib/data/scoring-run";
 import { db } from "@/lib/db";
+import { translator } from "@/lib/i18n";
+import { readLocale } from "@/lib/locale";
 
 export const metadata = { title: "Admin · F1 Fantasy" };
 
 export default async function AdminHomePage() {
+  const t = translator(await readLocale());
   const [users, drivers, races, predictions, results] = await Promise.all([
     countUsers(db),
     countDrivers(db),
@@ -16,29 +19,27 @@ export default async function AdminHomePage() {
   ]);
 
   const stats = [
-    { label: "Players", value: users },
-    { label: "Drivers", value: drivers },
-    { label: "Races", value: races },
-    { label: "Predictions", value: predictions },
-    { label: "Official results", value: results },
+    { label: t("admin.statPlayers"), value: users },
+    { label: t("admin.statDrivers"), value: drivers },
+    { label: t("admin.statRaces"), value: races },
+    { label: t("admin.statPredictions"), value: predictions },
+    { label: t("admin.statResults"), value: results },
   ];
 
   return (
     <>
       <section className="page-heading">
-        <h1>Admin</h1>
-        <p className="muted">
-          Everything the league needs: the driver roster, the calendar, the official results and the scoring run.
-        </p>
+        <h1>{t("admin.heading")}</h1>
+        <p className="muted">{t("admin.lead")}</p>
       </section>
 
       <section className="card">
-        <h2>At a glance</h2>
+        <h2>{t("admin.glance")}</h2>
         <table className="data-table">
           <thead>
             <tr>
-              <th>Entity</th>
-              <th>Count</th>
+              <th>{t("admin.entity")}</th>
+              <th>{t("admin.count")}</th>
             </tr>
           </thead>
           <tbody>
@@ -53,12 +54,12 @@ export default async function AdminHomePage() {
       </section>
 
       <section className="card">
-        <h2>Typical order of work</h2>
+        <h2>{t("admin.order")}</h2>
         <ol className="muted">
-          <li>Add the drivers and the races for the season.</li>
-          <li>Players submit their top 10 for qualifying and for the race.</li>
-          <li>Enter the official results (by hand or from the F1 API).</li>
-          <li>Score the race, which updates every player&apos;s total.</li>
+          <li>{t("admin.order1")}</li>
+          <li>{t("admin.order2")}</li>
+          <li>{t("admin.order3")}</li>
+          <li>{t("admin.order4")}</li>
         </ol>
       </section>
     </>

@@ -3,12 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
+import { setUserAdmin, setUserPoints } from "@/lib/data/accounts";
 import { createDriver, deleteDriver, listDrivers, updateDriver } from "@/lib/data/drivers";
 import { replaceResults } from "@/lib/data/entries";
 import { scoreRace } from "@/lib/data/scoring-run";
 import { createRace, deleteRace, findRace, parseStatus, setRaceStatus, updateRace } from "@/lib/data/races";
 import { db } from "@/lib/db";
 import { fetchSeasonSchedule, fetchSessionResults, matchRound, normalizeName } from "@/lib/f1api";
+import { translator } from "@/lib/i18n";
+import { readLocale } from "@/lib/locale";
 import { MAX_POSITION } from "@/lib/scoring";
 import type { SessionType } from "@/lib/types";
 import { messageOf, requireId, requireInt, ValidationError } from "@/lib/validation";
@@ -35,6 +38,7 @@ function failure(path: string, cause: unknown): string {
 
 export async function saveDriverAction(formData: FormData): Promise<void> {
   await requireAdmin();
+  const t = translator(await readLocale());
   const rawId = String(formData.get("driverId") ?? "").trim();
   let destination: string;
   try {
@@ -46,10 +50,10 @@ export async function saveDriverAction(formData: FormData): Promise<void> {
     };
     if (rawId.length === 0) {
       await createDriver(db, input);
-      destination = flash("/admin/drivers", "Driver added.");
+      destination = flash("/admin/drivers", t("adminDrivers.added"));
     } else {
       await updateDriver(db, requireId(rawId, "driver"), input);
-      destination = flash("/admin/drivers", "Driver updated.");
+      destination = flash("/admin/drivers", t("adminDrivers.updated"));
     }
   } catch (cause) {
     destination = failure("/admin/drivers", cause);
@@ -60,10 +64,11 @@ export async function saveDriverAction(formData: FormData): Promise<void> {
 
 export async function deleteDriverAction(formData: FormData): Promise<void> {
   await requireAdmin();
+  const t = translator(await readLocale());
   let destination: string;
   try {
     await deleteDriver(db, requireId(formData.get("driverId"), "driver"));
-    destination = flash("/admin/drivers", "Driver deleted.");
+    destination = flash("/admin/drivers", t("adminDrivers.deleted"));
   } catch (cause) {
     destination = failure("/admin/drivers", cause);
   }
@@ -75,6 +80,7 @@ export async function deleteDriverAction(formData: FormData): Promise<void> {
 
 export async function saveRaceAction(formData: FormData): Promise<void> {
   await requireAdmin();
+  const t = translator(await readLocale());
   const rawId = String(formData.get("raceId") ?? "").trim();
   const input = {
     trackName: formData.get("trackName"),
@@ -86,10 +92,10 @@ export async function saveRaceAction(formData: FormData): Promise<void> {
   try {
     if (rawId.length === 0) {
       await createRace(db, input);
-      destination = flash("/admin/races", "Race added.");
+      destination = flash("/admin/races", t("adminRaces.added"));
     } else {
       await updateRace(db, requireId(rawId, "race"), input);
-      destination = flash("/admin/races", "Race updated.");
+      destination = flash("/admin/races", t("adminRaces.updated"));
     }
   } catch (cause) {
     destination = failure("/admin/races", cause);
@@ -100,10 +106,11 @@ export async function saveRaceAction(formData: FormData): Promise<void> {
 
 export async function setRaceStatusAction(formData: FormData): Promise<void> {
   await requireAdmin();
+  const t = translator(await readLocale());
   let destination: string;
   try {
     await setRaceStatus(db, requireId(formData.get("raceId"), "race"), parseStatus(formData.get("status")));
-    destination = flash("/admin/races", "Status changed.");
+    destination = flash("/admin/races", t("adminRaces.statusChanged"));
   } catch (cause) {
     destination = failure("/admin/races", cause);
   }
@@ -113,10 +120,11 @@ export async function setRaceStatusAction(formData: FormData): Promise<void> {
 
 export async function deleteRaceAction(formData: FormData): Promise<void> {
   await requireAdmin();
+  const t = translator(await readLocale());
   let destination: string;
   try {
     await deleteRace(db, requireId(formData.get("raceId"), "race"));
-    destination = flash("/admin/races", "Race, its predictions and its results were deleted.");
+    destination = flash("/admin/races", t("adminRaces.deleted"));
   } catch (cause) {
     destination = failure("/admin/races", cause);
   }
@@ -124,10 +132,58 @@ export async function deleteRaceAction(formData: FormData): Promise<void> {
   redirect(destination);
 }
 
+/* -------------------------------------------------------------------- users */
+
+/** Lets an administrator correct a player's total by hand. */
+export async function saveUserPointsAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const t = translator(await readLocale());
+  let destination: string;
+  try {
+    const userId = requireId(formData.get("userId"), "user");
+    const points = requireInt(formData.get("totalPoints"), "Points", 0, 1_000_000);
+    await setUserPoints(db, userId, points);
+    destination = flash("/admin/users", t("adminUsers.saved", { points }));
+  } catch (cause) {
+    destination = failure("/admin/users", cause);
+  }
+  revalidatePath("/admin/users");
+  revalidatePath("/players");
+  revalidatePath("/leaderboard");
+  redirect(destination);
+}
+
+/** An administrator promotes a player or returns them to a player. */
+export async function saveUserRoleAction(formData: FormData): Promise<void> {
+  const actor = await requireAdmin();
+  const t = translator(await readLocale());
+  let destination: string;
+  try {
+    const userId = requireId(formData.get("userId"), "user");
+    const isAdmin = formData.get("isAdmin") === "true";
+    if (userId === actor.userId && !isAdmin) {
+      throw new ValidationError(t("adminUsers.selfDemote"));
+    }
+    await setUserAdmin(db, userId, isAdmin);
+    destination = flash(
+      "/admin/users",
+      t("adminUsers.roleChanged", {
+        role: isAdmin ? t("common.adminRole") : t("common.playerRole"),
+      }),
+    );
+  } catch (cause) {
+    destination = failure("/admin/users", cause);
+  }
+  revalidatePath("/admin/users");
+  revalidatePath("/players");
+  redirect(destination);
+}
+
 /* ------------------------------------------------------------------ results */
 
 export async function saveResultsAction(formData: FormData): Promise<void> {
   await requireAdmin();
+  const t = translator(await readLocale());
   const raceId = requireId(formData.get("raceId"), "race");
   const session = parseSession(formData.get("session"));
   const positions = new Map<number, number>();
@@ -142,7 +198,7 @@ export async function saveResultsAction(formData: FormData): Promise<void> {
   let destination: string;
   try {
     const saved = await replaceResults(db, raceId, session, positions);
-    destination = flash(`/admin/results?raceId=${raceId}`, `${saved} positions saved.`);
+    destination = flash(`/admin/results?raceId=${raceId}`, t("adminResults.saved", { count: saved }));
   } catch (cause) {
     destination = failure(`/admin/results?raceId=${raceId}`, cause);
   }
@@ -152,13 +208,14 @@ export async function saveResultsAction(formData: FormData): Promise<void> {
 
 export async function scoreRaceAction(formData: FormData): Promise<void> {
   await requireAdmin();
+  const t = translator(await readLocale());
   const raceId = requireId(formData.get("raceId"), "race");
   let destination: string;
   try {
     const report = await scoreRace(db, raceId);
     destination = flash(
       `/admin/results?raceId=${raceId}`,
-      `Scored ${report.scoredPredictions} predictions, ${report.awardedPoints} points awarded.`,
+      t("adminResults.scored", { count: report.scoredPredictions, points: report.awardedPoints }),
     );
   } catch (cause) {
     destination = failure(`/admin/results?raceId=${raceId}`, cause);

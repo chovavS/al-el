@@ -13,3 +13,6 @@ target/
 # Local overrides (may contain credentials)
 src/main/resources/app-local.properties
 build-tools/
+
+.vercel
+.env*

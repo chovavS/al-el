@@ -7,6 +7,8 @@ import { existingResults } from "@/lib/data/entries";
 import { findRace, listRaces } from "@/lib/data/races";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
+import { translator, type Locale } from "@/lib/i18n";
+import { readLocale } from "@/lib/locale";
 import { POSITIONS, sessionLabel } from "@/lib/scoring";
 import { SESSION_TYPES } from "@/lib/types";
 import type { Driver, SessionType } from "@/lib/types";
@@ -17,17 +19,21 @@ function SlotTable({
   session,
   drivers,
   existing,
+  locale,
 }: {
   session: SessionType;
   drivers: Driver[];
   existing: Map<number, number>;
+  locale: Locale;
 }) {
+  const t = translator(locale);
+
   return (
     <table className="data-table prediction-table">
       <thead>
         <tr>
-          <th>Position</th>
-          <th>{sessionLabel(session)} classification</th>
+          <th>{t("common.position")}</th>
+          <th>{t("adminResults.classification", { session: sessionLabel(session, locale) })}</th>
         </tr>
       </thead>
       <tbody>
@@ -38,10 +44,10 @@ function SlotTable({
               <select
                 name={`position_${position}`}
                 className="driver-select"
-                aria-label={`${sessionLabel(session)} position ${position}`}
+                aria-label={t("adminResults.ariaPosition", { position, session: sessionLabel(session, locale) })}
                 defaultValue={existing.get(position) ?? ""}
               >
-                <option value="">— not set —</option>
+                <option value="">{t("common.notSet")}</option>
                 {drivers.map((driver) => (
                   <option key={driver.driverId} value={driver.driverId}>
                     {driver.fullName} · {driver.team}
@@ -62,6 +68,8 @@ export default async function AdminResultsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
+  const locale = await readLocale();
+  const t = translator(locale);
   const races = await listRaces(db);
   const rawRaceId = Number(single(params.raceId) ?? 0);
   const race = Number.isInteger(rawRaceId) && rawRaceId > 0 ? await findRace(db, rawRaceId) : null;
@@ -79,37 +87,34 @@ export default async function AdminResultsPage({
   return (
     <>
       <section className="page-heading">
-        <h1>Results &amp; scoring</h1>
-        <p className="muted">
-          Enter the top 10 of each session, then score the race. Scoring is safe to run again: only the difference is
-          added to each total.
-        </p>
+        <h1>{t("adminResults.heading")}</h1>
+        <p className="muted">{t("adminResults.lead")}</p>
       </section>
 
       <Flash error={single(params.error)} message={single(params.message)} />
 
       <section className="card">
-        <h2>Pick a race</h2>
+        <h2>{t("adminResults.pick")}</h2>
         {races.length === 0 ? (
           <p className="muted">
-            No races yet. <Link href="/admin/races">Add one first.</Link>
+            {t("adminResults.noRaces")} <Link href="/admin/races">{t("adminResults.addOne")}</Link>
           </p>
         ) : (
           <form method="get" action="/admin/results" className="grid-form">
             <div>
-              <label htmlFor="race-select">Race</label>
+              <label htmlFor="race-select">{t("common.race")}</label>
               <select id="race-select" name="raceId" defaultValue={race ? String(race.raceId) : ""} required>
-                <option value="">— choose a race —</option>
+                <option value="">{t("common.chooseRace")}</option>
                 {races.map((candidate) => (
                   <option key={candidate.raceId} value={candidate.raceId}>
-                    {candidate.trackName} · {formatDateTime(candidate.raceDate)}
+                    {candidate.trackName} · {formatDateTime(candidate.raceDate, locale)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
               <button type="submit" className="secondary-button">
-                Load
+                {t("adminResults.load")}
               </button>
             </div>
           </form>
@@ -123,22 +128,25 @@ export default async function AdminResultsPage({
               {race.trackName} <span className="badge">{race.status}</span>
             </h2>
             <p className="muted">
-              Qualifying {formatDateTime(race.qualifyingDate)} · Race {formatDateTime(race.raceDate)}
+              {t("dashboard.times", {
+                qualifying: formatDateTime(race.qualifyingDate, locale),
+                race: formatDateTime(race.raceDate, locale),
+              })}
             </p>
-            <ScoreForm raceId={race.raceId} />
-            <ImportForm raceId={race.raceId} />
+            <ScoreForm raceId={race.raceId} locale={locale} />
+            <ImportForm raceId={race.raceId} locale={locale} />
           </section>
 
           {sessions.map(({ session, existing }) => (
             <section className="card" key={session}>
-              <h2>{sessionLabel(session)}</h2>
+              <h2>{sessionLabel(session, locale)}</h2>
               <form action={saveResultsAction}>
                 <input type="hidden" name="raceId" value={race.raceId} />
                 <input type="hidden" name="session" value={session} />
-                <SlotTable session={session} drivers={drivers} existing={existing} />
+                <SlotTable session={session} drivers={drivers} existing={existing} locale={locale} />
                 <div className="button-row">
                   <button type="submit" className="primary-button">
-                    Save {sessionLabel(session).toLowerCase()}
+                    {t("adminResults.saveSession", { session: sessionLabel(session, locale) })}
                   </button>
                 </div>
               </form>

@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { translator } from "./i18n";
+import { readLocale } from "./locale";
 import { readSession } from "./session";
 import type { SessionUser } from "./types";
 
@@ -20,7 +22,8 @@ export async function requireUser(): Promise<SessionUser> {
 export async function requireAdmin(): Promise<SessionUser> {
   const user = await requireUser();
   if (!user.isAdmin) {
-    redirect("/dashboard?error=" + encodeURIComponent("That page is for administrators only."));
+    const t = translator(await readLocale());
+    redirect("/dashboard?error=" + encodeURIComponent(t("auth.adminOnly")));
   }
   return user;
 }

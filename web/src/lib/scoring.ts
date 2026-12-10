@@ -1,3 +1,4 @@
+import { translator, type Locale } from "./i18n";
 import type { RaceStatus, SessionType } from "./types";
 
 /** The point table of the league, in one place. */
@@ -30,14 +31,12 @@ export const POSITIONS: number[] = Array.from(
   (_, index) => MIN_POSITION + index,
 );
 
-export function sessionLabel(session: SessionType): string {
-  return session === "QUALIFYING" ? "Qualifying" : "Race";
+export function sessionLabel(session: SessionType, locale: Locale = "en"): string {
+  return translator(locale)(session === "QUALIFYING" ? "session.QUALIFYING" : "session.RACE");
 }
 
-export function statusLabel(status: RaceStatus): string {
-  if (status === "OPEN") return "Open";
-  if (status === "CLOSED") return "Closed";
-  return "Finished";
+export function statusLabel(status: RaceStatus, locale: Locale = "en"): string {
+  return translator(locale)(`status.${status}` as "status.OPEN" | "status.CLOSED" | "status.FINISHED");
 }
 
 export function isOpenForPredictions(status: RaceStatus): boolean {

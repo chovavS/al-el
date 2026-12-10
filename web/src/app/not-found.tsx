@@ -1,16 +1,20 @@
 import Link from "next/link";
+import { translator } from "@/lib/i18n";
+import { readLocale } from "@/lib/locale";
 
-export default function NotFound() {
+export default async function NotFound() {
+  const t = translator(await readLocale());
+
   return (
     <section className="card">
-      <h1>That page does not exist</h1>
-      <p className="muted">The address may be mistyped, or the page may have been removed.</p>
+      <h1>{t("notFound.heading")}</h1>
+      <p className="muted">{t("notFound.body")}</p>
       <div className="button-row">
         <Link className="primary-button" href="/">
-          Back to the start
+          {t("error.back")}
         </Link>
         <Link className="secondary-button" href="/leaderboard">
-          Leaderboard
+          {t("notFound.leaderboard")}
         </Link>
       </div>
     </section>

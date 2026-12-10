@@ -1,7 +1,7 @@
 import type { SqlRunner } from "../sql";
 import { hashNeedsUpgrade, hashPassword, verifyPassword } from "../password";
 import { requireEmail, requirePassword, requireUsername, ValidationError } from "../validation";
-import type { LeaderboardEntry, Profile, SessionUser } from "../types";
+import type { LeaderboardEntry, Profile, SessionUser, UserSummary } from "../types";
 
 interface CredentialRow {
   user_id: number;
@@ -118,15 +118,53 @@ export async function topPlayers(database: SqlRunner, limit: number): Promise<Le
   }));
 }
 
+/** Every account, highest score first. Used by the players page and the admin list. */
+export async function listUsers(database: SqlRunner): Promise<UserSummary[]> {
+  const rows = await database.query<{
+    user_id: number;
+    username: string;
+    email: string;
+    total_points: number;
+    is_admin: boolean;
+    created_at: Date;
+  }>(
+    `SELECT user_id, username, email, total_points, is_admin, created_at
+       FROM users
+      ORDER BY total_points DESC, username ASC`,
+  );
+  return rows.map((row) => ({
+    userId: row.user_id,
+    username: row.username,
+    email: row.email,
+    totalPoints: row.total_points,
+    isAdmin: row.is_admin,
+    createdAt: row.created_at,
+  }));
+}
+
+/** An admin correction of one player's total. */
+export async function setUserPoints(database: SqlRunner, userId: number, points: number): Promise<void> {
+  const rows = await database.query("UPDATE users SET total_points = $2 WHERE user_id = $1 RETURNING user_id", [
+    userId,
+    points,
+  ]);
+  if (rows.length === 0) {
+    throw new ValidationError("That user no longer exists.");
+  }
+}
+
+/** An admin change of one player's role. The session picks it up at next sign-in. */
+export async function setUserAdmin(database: SqlRunner, userId: number, isAdmin: boolean): Promise<void> {
+  const rows = await database.query(
+    "UPDATE users SET is_admin = $2 WHERE user_id = $1 RETURNING user_id",
+    [userId, isAdmin],
+  );
+  if (rows.length === 0) {
+    throw new ValidationError("That user no longer exists.");
+  }
+}
+
 export async function countUsers(database: SqlRunner): Promise<number> {
   const rows = await database.query<{ count: number }>("SELECT count(*)::int AS count FROM users");
   return rows[0].count;
-}
-
-/** Used by the admin screens: the flag is read at login, so promote before signing in. */
-export async function promoteToAdmin(database: SqlRunner, username: string): Promise<boolean> {
-  const rows = await database.query("UPDATE users SET is_admin = TRUE WHERE username = $1 RETURNING user_id", [
-    username,
-  ]);
-  return rows.length > 0;
 }

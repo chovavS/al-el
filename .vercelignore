@@ -1,0 +1,15 @@
+# The Vercel project builds only web/ (Root Directory). These root paths are
+# not used, so they are not uploaded. Each pattern is anchored with a leading
+# slash: an unanchored "src/" would also drop web/src, which the build needs.
+/target/
+/src/
+/database/
+/docker/
+/.mvn/
+/build-tools/
+/pom.xml
+/mvnw
+/mvnw.cmd
+/Dockerfile
+/docker-compose.yml
+/render.yaml

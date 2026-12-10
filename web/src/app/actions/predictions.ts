@@ -40,3 +40,27 @@ export async function submitPredictionAction(formData: FormData): Promise<void> 
   }
   redirect(destination);
 }
+
+export interface AutosaveResult {
+  ok: boolean;
+  savedAt: number;
+  error?: string;
+}
+
+/**
+ * Saves a draft while the player is still choosing. It reuses the same
+ * validation as the Save button, so a draft can never hold invalid picks.
+ */
+export async function autosavePredictionAction(
+  raceId: number,
+  session: SessionType,
+  pairs: Array<[number, number]>,
+): Promise<AutosaveResult> {
+  try {
+    const user = await requireUser();
+    await submitPredictions(db, user.userId, requireId(String(raceId), "race"), session, new Map(pairs));
+    return { ok: true, savedAt: Date.now() };
+  } catch (cause) {
+    return { ok: false, savedAt: Date.now(), error: messageOf(cause) };
+  }
+}

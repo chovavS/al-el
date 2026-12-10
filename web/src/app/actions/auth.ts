@@ -4,6 +4,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { loginUser, registerUser } from "@/lib/data/accounts";
 import { db } from "@/lib/db";
+import { translator } from "@/lib/i18n";
+import { readLocale } from "@/lib/locale";
 import { THROTTLE_MESSAGE, clearFailures, isThrottled, recordFailure } from "@/lib/rate-limit";
 import { endSession, startSession } from "@/lib/session";
 import { messageOf, ValidationError } from "@/lib/validation";
@@ -54,7 +56,8 @@ export async function registerAction(formData: FormData): Promise<void> {
     }
     const user = await registerUser(db, username, email, password);
     await startSession(user);
-    destination = "/dashboard?message=" + encodeURIComponent("Welcome! Your account is ready.");
+    const t = translator(await readLocale());
+    destination = "/dashboard?message=" + encodeURIComponent(t("auth.welcome"));
   } catch (cause) {
     destination = backTo("/register", cause, { username, email });
   }
