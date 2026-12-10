@@ -2,9 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { submitPredictions } from "@/lib/data/entries";
+import { submitPredictions, submitTeamPredictions } from "@/lib/data/entries";
 import { db } from "@/lib/db";
-import { POSITIONS } from "@/lib/scoring";
+import { POSITIONS, TEAM_POSITIONS } from "@/lib/scoring";
 import type { SessionType } from "@/lib/types";
 import { messageOf, requireId } from "@/lib/validation";
 
@@ -63,4 +63,48 @@ export async function autosavePredictionAction(
   } catch (cause) {
     return { ok: false, savedAt: Date.now(), error: messageOf(cause) };
   }
+}
+
+/** The same autosave, for the three team places. */
+export async function autosaveTeamPredictionAction(
+  raceId: number,
+  session: SessionType,
+  pairs: Array<[number, string]>,
+): Promise<AutosaveResult> {
+  try {
+    const user = await requireUser();
+    await submitTeamPredictions(db, user.userId, requireId(String(raceId), "race"), session, new Map(pairs));
+    return { ok: true, savedAt: Date.now() };
+  } catch (cause) {
+    return { ok: false, savedAt: Date.now(), error: messageOf(cause) };
+  }
+}
+
+/** Reads the three team selects. */
+function readTeamPicks(formData: FormData): Map<number, string> {
+  const picks = new Map<number, string>();
+  for (const position of TEAM_POSITIONS) {
+    const raw = formData.get(`team_${position}`);
+    const text = typeof raw === "string" ? raw.trim() : "";
+    if (text.length > 0) {
+      picks.set(position, text);
+    }
+  }
+  return picks;
+}
+
+export async function submitTeamPredictionAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const raceId = requireId(formData.get("raceId"), "race");
+  const session = parseSession(formData.get("session"));
+  const target = `/predict?raceId=${raceId}&session=${session}`;
+
+  let destination: string;
+  try {
+    await submitTeamPredictions(db, user.userId, raceId, session, readTeamPicks(formData));
+    destination = `${target}&saved=1`;
+  } catch (cause) {
+    destination = `${target}&error=${encodeURIComponent(messageOf(cause))}`;
+  }
+  redirect(destination);
 }

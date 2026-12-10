@@ -11,11 +11,20 @@ import type { SqlDatabase, SqlRunner } from "../src/lib/sql";
 import { findProfile, loginUser, registerUser, topPlayers } from "../src/lib/data/accounts";
 import { createDriver, listDrivers } from "../src/lib/data/drivers";
 import { createRace, deleteRace, findRace, listRaces, nextOpenRace } from "../src/lib/data/races";
-import { predictionsForUserRace, replaceResults, submitPredictions } from "../src/lib/data/entries";
+import {
+  incidentsForSession,
+  listTeams,
+  predictionsForUserRace,
+  replaceIncidents,
+  replaceResults,
+  submitPredictions,
+  submitTeamPredictions,
+  teamPredictionsForUserRace,
+} from "../src/lib/data/entries";
 import { scoreRace } from "../src/lib/data/scoring-run";
 import { PASSWORD_ITERATIONS, hashPassword, verifyPassword } from "../src/lib/password";
 import { matchRound } from "../src/lib/f1api";
-import { pointsFor } from "../src/lib/scoring";
+import { COLLISION_PENALTY, pointsFor, teamRanking } from "../src/lib/scoring";
 
 const client = new PGlite();
 
@@ -208,6 +217,101 @@ async function main(): Promise<void> {
     imageUrl: "",
   });
   check("driver created", newDriverId > 0 && (await listDrivers(database)).length === 23);
+
+  console.log("team picks, collisions and penalties");
+  const roster = await listDrivers(database);
+  const teamList = await listTeams(database);
+  check("teams come from the roster", teamList.length >= 11 && teamList[0] === "McLaren", JSON.stringify(teamList));
+
+  const teamRaceId = await createRace(database, {
+    trackName: "Constructor Probe Grand Prix",
+    qualifyingDate: "2030-05-02T10:00",
+    raceDate: "2030-05-03T10:00",
+    status: "OPEN",
+  });
+  const leader = roster[0];
+  await submitPredictions(database, alice.userId, teamRaceId, "RACE", new Map([[1, leader.driverId]]));
+  await submitTeamPredictions(
+    database,
+    alice.userId,
+    teamRaceId,
+    "RACE",
+    new Map([
+      [1, leader.team],
+      [2, teamList[1]],
+      [3, teamList[2]],
+    ]),
+  );
+  const teamViews = await teamPredictionsForUserRace(database, alice.userId, teamRaceId);
+  check("three team picks stored", teamViews.length === 3, String(teamViews.length));
+  check(
+    "the same team cannot hold two places",
+    await submitTeamPredictions(
+      database,
+      alice.userId,
+      teamRaceId,
+      "RACE",
+      new Map([
+        [1, leader.team],
+        [2, leader.team],
+      ]),
+    ).then(
+      () => false,
+      () => true,
+    ),
+  );
+
+  // The first ten drivers of the roster finish in order, so the constructor
+  // order can be read from their teams.
+  const order = new Map<number, number>();
+  for (let position = 1; position <= 10; position += 1) {
+    order.set(position, roster[position - 1].driverId);
+  }
+  await replaceResults(database, teamRaceId, "RACE", order);
+  const ranking = teamRanking(
+    new Map(roster.map((driver) => [driver.driverId, driver.team] as const)),
+    [...order.entries()].map(([actualPosition, driverId]) => ({ actualPosition, driverId })),
+  );
+  check("the constructor order comes from the best car", ranking.get(leader.team) === 1, JSON.stringify([...ranking]));
+
+  await replaceIncidents(database, teamRaceId, "RACE", new Map([[leader.driverId, ["COLLISION"]]]));
+  check(
+    "the incidents are stored",
+    (await incidentsForSession(database, teamRaceId, "RACE")).get(leader.driverId)?.includes("COLLISION") === true,
+  );
+
+  const beforeTeam = (await findProfile(database, alice.userId))?.totalPoints ?? 0;
+  const teamReport = await scoreRace(database, teamRaceId);
+  check("the team picks were scored", teamReport.scoredTeamPredictions === 3, String(teamReport.scoredTeamPredictions));
+  const aliceViews = await predictionsForUserRace(database, alice.userId, teamRaceId);
+  const leaderPick = aliceViews.find((view) => view.sessionType === "RACE" && view.predictedPosition === 1);
+  check(
+    "a collision takes points off the pick",
+    leaderPick?.penaltyPoints === COLLISION_PENALTY && leaderPick?.pointsEarned === 10 - COLLISION_PENALTY,
+    JSON.stringify(leaderPick),
+  );
+  const scoredTeams = (await teamPredictionsForUserRace(database, alice.userId, teamRaceId)).map(
+    (pick) => pick.pointsEarned,
+  );
+  check("an exact team place is worth 10", scoredTeams[0] === 10, JSON.stringify(scoredTeams));
+  const afterTeam = (await findProfile(database, alice.userId))?.totalPoints ?? 0;
+  check(
+    "the total includes the team picks and the penalty",
+    afterTeam === beforeTeam + teamReport.awardedPoints,
+    `${afterTeam} vs ${beforeTeam + teamReport.awardedPoints}`,
+  );
+  const again = await scoreRace(database, teamRaceId);
+  check(
+    "re-scoring teams is idempotent",
+    again.awardedPoints === teamReport.awardedPoints &&
+      (await findProfile(database, alice.userId))?.totalPoints === afterTeam,
+  );
+
+  await deleteRace(database, teamRaceId);
+  const leftoverTeams = await client.query("SELECT count(*)::int AS count FROM team_predictions WHERE race_id = $1", [
+    teamRaceId,
+  ]);
+  check("deleting the race removes the team picks", (leftoverTeams.rows[0] as { count: number }).count === 0);
 
   await client.close();
   console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) failed.`);

@@ -2,7 +2,10 @@
 -- Run once against the Vercel/Neon database:
 --   bun run db:load        (from web/; it runs this file, then db/seed.sql)
 -- This file resets the data, so run it only on a fresh database.
+-- An existing database is upgraded instead with db/migrations/*.sql.
 
+DROP TABLE IF EXISTS driver_incidents CASCADE;
+DROP TABLE IF EXISTS team_predictions CASCADE;
 DROP TABLE IF EXISTS official_results CASCADE;
 DROP TABLE IF EXISTS predictions CASCADE;
 DROP TABLE IF EXISTS races CASCADE;
@@ -52,6 +55,7 @@ CREATE TABLE predictions (
     session_type       varchar(12) NOT NULL CHECK (session_type IN ('QUALIFYING', 'RACE')),
     predicted_position smallint    NOT NULL CHECK (predicted_position BETWEEN 1 AND 10),
     points_earned      integer     NOT NULL DEFAULT 0,
+    penalty_points     integer     NOT NULL DEFAULT 0,
     UNIQUE (user_id, race_id, session_type, predicted_position)
 );
 
@@ -65,4 +69,29 @@ CREATE TABLE official_results (
     session_type    varchar(12) NOT NULL CHECK (session_type IN ('QUALIFYING', 'RACE')),
     actual_position smallint    NOT NULL CHECK (actual_position BETWEEN 1 AND 10),
     UNIQUE (race_id, session_type, actual_position)
+);
+
+-- 6. Team predictions (constructor podium, one row per user / race / session / place)
+-- The team is a name, not a row of its own: the roster already says which
+-- driver races for which team, and the team can change between seasons.
+CREATE TABLE team_predictions (
+    team_prediction_id serial      PRIMARY KEY,
+    user_id            integer     NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    race_id            integer     NOT NULL REFERENCES races (race_id) ON DELETE CASCADE,
+    session_type       varchar(12) NOT NULL CHECK (session_type IN ('QUALIFYING', 'RACE')),
+    predicted_position smallint    NOT NULL CHECK (predicted_position BETWEEN 1 AND 3),
+    team               varchar(80) NOT NULL,
+    points_earned      integer     NOT NULL DEFAULT 0,
+    UNIQUE (user_id, race_id, session_type, predicted_position),
+    UNIQUE (user_id, race_id, session_type, team)
+);
+
+-- 7. Incidents (a collision or a steward penalty for one driver in one session)
+CREATE TABLE driver_incidents (
+    incident_id  serial      PRIMARY KEY,
+    race_id      integer     NOT NULL REFERENCES races (race_id) ON DELETE CASCADE,
+    driver_id    integer     NOT NULL REFERENCES drivers (driver_id),
+    session_type varchar(12) NOT NULL CHECK (session_type IN ('QUALIFYING', 'RACE')),
+    kind         varchar(10) NOT NULL CHECK (kind IN ('COLLISION', 'PENALTY')),
+    UNIQUE (race_id, driver_id, session_type, kind)
 );

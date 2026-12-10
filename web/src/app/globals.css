@@ -643,3 +643,22 @@ html[data-theme="dark"] .notice-error {
         display: none;
     }
 }
+
+/* Team picks on the dashboard: a short list under the driver table. */
+.team-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding-inline-start: 1.1rem;
+}
+
+.section-heading {
+  margin-top: 1.2rem;
+}
+
+.data-table input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--accent);
+}

@@ -49,6 +49,7 @@ const en = {
   "common.chooseRace": "— choose a race —",
   "common.count": "#",
   "common.downloadCsv": "Download CSV",
+  "common.chooseTeam": "— choose a team —",
 
   "session.QUALIFYING": "Qualifying",
   "session.RACE": "Race",
@@ -72,6 +73,8 @@ const en = {
   "dashboard.saving": "Saving…",
   "dashboard.saved": "Saved",
   "dashboard.saveFailed": "Not saved",
+  "dashboard.teamPicks": "Your team picks",
+  "dashboard.penalty": "penalty: {points}",
 
   "login.heading": "Sign in",
   "login.lead": "Predict the top 10 of every session and climb the leaderboard.",
@@ -109,6 +112,10 @@ const en = {
   "predict.save": "Save prediction",
   "predict.cancel": "Cancel",
   "predict.driverForPosition": "Driver for position {position}",
+  "predict.teamsHeading": "Constructor podium",
+  "predict.teamsLead": "Pick the three teams you expect on the podium. A team's place comes from its best car.",
+  "predict.teamSave": "Save team picks",
+  "predict.teamForPosition": "Team for position {position}",
 
   "adminNav.overview": "Overview",
   "adminNav.drivers": "Drivers",
@@ -193,7 +200,14 @@ const en = {
   "adminResults.session": "Session",
   "adminResults.import": "Import from the F1 API",
   "adminResults.saved": "{count} positions saved.",
-  "adminResults.scored": "Scored {count} predictions, {points} points awarded.",
+  "adminResults.scored": "Scored {count} picks: {points} points awarded, {deducted} taken off for incidents.",
+  "adminResults.incidentsHeading": "Incidents",
+  "adminResults.incidentsLead": "Tick a driver who collided or got a steward penalty. Scoring takes the points off every pick of that driver.",
+  "adminResults.collision": "Collision",
+  "adminResults.penalty": "Penalty",
+  "adminResults.incidentFor": "{kind} for {driver}",
+  "adminResults.saveIncidents": "Save incidents for {session}",
+  "adminResults.incidentsSaved": "{count} incidents saved.",
 
   "rules.heading": "How scoring works",
   "rules.lead":
@@ -208,6 +222,13 @@ const en = {
   "rules.note":
     "Points add up across all races and sessions. The leaderboard shows the sum. An administrator can correct a total by hand.",
   "rules.back": "Back to the dashboard",
+  "rules.teamsHeading": "Teams",
+  "rules.teamsLead": "You also pick the top three teams of each session. A team's place comes from its best car.",
+  "rules.penaltyHeading": "Penalties",
+  "rules.penaltyLead": "If a driver you picked collided or got a steward penalty, points come off that pick.",
+  "rules.collision": "Collision (out of the race)",
+  "rules.penalty": "Steward penalty",
+  "rules.penaltyNote": "A penalty comes off every pick of that driver, so a pick can end below zero.",
 
   "error.heading": "Something went wrong on this page",
   "error.body":
@@ -266,6 +287,7 @@ const he: Record<MessageKey, string> = {
   "common.chooseRace": "— בחרו מירוץ —",
   "common.count": "#",
   "common.downloadCsv": "הורדת CSV",
+  "common.chooseTeam": "— בחרו קבוצה —",
 
   "session.QUALIFYING": "מוקדמות",
   "session.RACE": "מירוץ",
@@ -289,6 +311,8 @@ const he: Record<MessageKey, string> = {
   "dashboard.saving": "שומר…",
   "dashboard.saved": "נשמר",
   "dashboard.saveFailed": "לא נשמר",
+  "dashboard.teamPicks": "בחירות הקבוצות שלך",
+  "dashboard.penalty": "עונש: {points}",
 
   "login.heading": "התחברות",
   "login.lead": "נחשו את עשרת המקומות הראשונים בכל מקצה וטפסו בטבלת המובילים.",
@@ -326,6 +350,10 @@ const he: Record<MessageKey, string> = {
   "predict.save": "שמירת הימור",
   "predict.cancel": "ביטול",
   "predict.driverForPosition": "נהג למיקום {position}",
+  "predict.teamsHeading": "פודיום הקבוצות",
+  "predict.teamsLead": "בחרו את שלוש הקבוצות שאתם מצפים לראות על הפודיום. המיקום של קבוצה נקבע לפי המכונית הטובה שלה.",
+  "predict.teamSave": "שמירת בחירת קבוצות",
+  "predict.teamForPosition": "קבוצה למיקום {position}",
 
   "adminNav.overview": "סקירה",
   "adminNav.drivers": "נהגים",
@@ -409,7 +437,14 @@ const he: Record<MessageKey, string> = {
   "adminResults.session": "מקצה",
   "adminResults.import": "ייבוא מה-API של F1",
   "adminResults.saved": "{count} מיקומים נשמרו.",
-  "adminResults.scored": "{count} הימורים נוקדו, {points} נקודות חולקו.",
+  "adminResults.scored": "{count} הימורים נוקדו: {points} נקודות חולקו, {deducted} ירדו בגלל תקריות.",
+  "adminResults.incidentsHeading": "תקריות",
+  "adminResults.incidentsLead": "סמנו נהג שהתנגש או קיבל עונש שופטים. הניקוד מוריד נקודות מכל בחירה של אותו נהג.",
+  "adminResults.collision": "התנגשות",
+  "adminResults.penalty": "עונש",
+  "adminResults.incidentFor": "{kind} של {driver}",
+  "adminResults.saveIncidents": "שמירת תקריות {session}",
+  "adminResults.incidentsSaved": "{count} תקריות נשמרו.",
 
   "rules.heading": "איך מנקדים",
   "rules.lead": "כל שחקן בוחר נהג לכל מיקום מ-1 עד 10, במוקדמות ובמירוץ. הנקודות תלויות בכמה הבחירה קרובה למיקום האמיתי.",
@@ -423,6 +458,13 @@ const he: Record<MessageKey, string> = {
   "rules.note":
     "הנקודות מצטברות על פני כל המירוצים והמקצים. טבלת המובילים מציגה את הסכום. מנהל יכול לתקן סכום ידנית.",
   "rules.back": "חזרה ללוח הבקרה",
+  "rules.teamsHeading": "קבוצות",
+  "rules.teamsLead": "בכל מקצה בוחרים גם את שלוש הקבוצות המובילות. המיקום של קבוצה נקבע לפי המכונית הטובה שלה.",
+  "rules.penaltyHeading": "עונשים",
+  "rules.penaltyLead": "אם נהג שבחרתם התנגש או קיבל עונש שופטים, יורדות נקודות מהבחירה הזו.",
+  "rules.collision": "התנגשות (יציאה מהמירוץ)",
+  "rules.penalty": "עונש שופטים",
+  "rules.penaltyNote": "העונש יורד מכל בחירה של אותו נהג, ולכן בחירה יכולה לרדת מתחת לאפס.",
 
   "error.heading": "משהו השתבש בעמוד הזה",
   "error.body":

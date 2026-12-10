@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Flash, single } from "@/components/Flash";
-import { DriverAvatar } from "@/components/Avatars";
+import { DriverAvatar, TeamAvatar } from "@/components/Avatars";
 import { PageFailure } from "@/components/PageFailure";
 import { requireUser } from "@/lib/auth";
 import { findProfile } from "@/lib/data/accounts";
-import { predictionsForUserRace } from "@/lib/data/entries";
+import { predictionsForUserRace, teamPredictionsForUserRace } from "@/lib/data/entries";
 import { listRaces, nextOpenRace } from "@/lib/data/races";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
@@ -32,12 +32,13 @@ export default async function DashboardPage({
       nextOpenRace(db),
     ]);
     const myPredictions = openRace ? await predictionsForUserRace(db, user.userId, openRace.raceId) : [];
-    return { profile, races, openRace, myPredictions };
+    const myTeamPicks = openRace ? await teamPredictionsForUserRace(db, user.userId, openRace.raceId) : [];
+    return { profile, races, openRace, myPredictions, myTeamPicks };
   });
   if (!loaded.ok) {
     return <PageFailure message={loaded.message} />;
   }
-  const { profile, races, openRace, myPredictions } = loaded.data;
+  const { profile, races, openRace, myPredictions, myTeamPicks } = loaded.data;
 
   return (
     <>
@@ -97,12 +98,35 @@ export default async function DashboardPage({
                         {prediction.driverName}
                       </span>
                     </td>
-                    <td>{prediction.pointsEarned}</td>
+                    <td>
+                      {prediction.pointsEarned}
+                      {prediction.penaltyPoints > 0 ? (
+                        <span className="muted"> ({t("dashboard.penalty", { points: prediction.penaltyPoints })})</span>
+                      ) : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
+
+          {myTeamPicks.length > 0 ? (
+            <>
+              <h3>{t("dashboard.teamPicks")}</h3>
+              <ul className="team-picks">
+                {myTeamPicks.map((pick) => (
+                  <li key={`${pick.sessionType}-${pick.predictedPosition}`}>
+                    <span className="muted">{sessionLabel(pick.sessionType, locale)}</span>{" "}
+                    {pick.predictedPosition}.{" "}
+                    <span className="player-cell">
+                      <TeamAvatar team={pick.team} />
+                      {pick.team}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
         </section>
       ) : null}
 

@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { saveResultsAction } from "@/app/actions/admin";
+import { saveIncidentsAction, saveResultsAction } from "@/app/actions/admin";
 import { Flash, single } from "@/components/Flash";
 import { ImportForm, ScoreForm } from "./forms";
 import { listDrivers } from "@/lib/data/drivers";
-import { existingResults } from "@/lib/data/entries";
+import { existingResults, incidentsForSession } from "@/lib/data/entries";
 import { findRace, listRaces } from "@/lib/data/races";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
@@ -11,7 +11,7 @@ import { translator, type Locale } from "@/lib/i18n";
 import { readLocale } from "@/lib/locale";
 import { POSITIONS, sessionLabel } from "@/lib/scoring";
 import { SESSION_TYPES } from "@/lib/types";
-import type { Driver, SessionType } from "@/lib/types";
+import type { Driver, IncidentKind, SessionType } from "@/lib/types";
 
 export const metadata = { title: "Results · Admin" };
 
@@ -62,6 +62,70 @@ function SlotTable({
   );
 }
 
+/** One line per driver, with a box for a collision and a box for a penalty. */
+function IncidentTable({
+  raceId,
+  session,
+  drivers,
+  incidents,
+  locale,
+}: {
+  raceId: number;
+  session: SessionType;
+  drivers: Driver[];
+  incidents: Map<number, IncidentKind[]>;
+  locale: Locale;
+}) {
+  const t = translator(locale);
+
+  return (
+    <form action={saveIncidentsAction}>
+      <input type="hidden" name="raceId" value={raceId} />
+      <input type="hidden" name="session" value={session} />
+      <table className="data-table">
+        <thead>
+          <tr>
+            <th>{t("common.driver")}</th>
+            <th>{t("adminResults.collision")}</th>
+            <th>{t("adminResults.penalty")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {drivers.map((driver) => {
+            const kinds = incidents.get(driver.driverId) ?? [];
+            return (
+              <tr key={driver.driverId}>
+                <td>{driver.fullName}</td>
+                <td>
+                  <input
+                    type="checkbox"
+                    name={`collision_${driver.driverId}`}
+                    defaultChecked={kinds.includes("COLLISION")}
+                    aria-label={t("adminResults.incidentFor", { kind: t("adminResults.collision"), driver: driver.fullName })}
+                  />
+                </td>
+                <td>
+                  <input
+                    type="checkbox"
+                    name={`penalty_${driver.driverId}`}
+                    defaultChecked={kinds.includes("PENALTY")}
+                    aria-label={t("adminResults.incidentFor", { kind: t("adminResults.penalty"), driver: driver.fullName })}
+                  />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div className="button-row">
+        <button type="submit" className="secondary-button">
+          {t("adminResults.saveIncidents", { session: sessionLabel(session, locale) })}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export default async function AdminResultsPage({
   searchParams,
 }: {
@@ -80,6 +144,7 @@ export default async function AdminResultsPage({
         SESSION_TYPES.map(async (session) => ({
           session,
           existing: await existingResults(db, race.raceId, session),
+          incidents: await incidentsForSession(db, race.raceId, session),
         })),
       )
     : [];
@@ -137,7 +202,7 @@ export default async function AdminResultsPage({
             <ImportForm raceId={race.raceId} locale={locale} />
           </section>
 
-          {sessions.map(({ session, existing }) => (
+          {sessions.map(({ session, existing, incidents }) => (
             <section className="card" key={session}>
               <h2>{sessionLabel(session, locale)}</h2>
               <form action={saveResultsAction}>
@@ -150,6 +215,16 @@ export default async function AdminResultsPage({
                   </button>
                 </div>
               </form>
+
+              <h3 className="section-heading">{t("adminResults.incidentsHeading")}</h3>
+              <p className="muted">{t("adminResults.incidentsLead")}</p>
+              <IncidentTable
+                raceId={race.raceId}
+                session={session}
+                drivers={drivers}
+                incidents={incidents}
+                locale={locale}
+              />
             </section>
           ))}
         </>

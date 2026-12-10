@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { setUserAdmin, setUserPoints } from "@/lib/data/accounts";
 import { createDriver, deleteDriver, listDrivers, updateDriver } from "@/lib/data/drivers";
-import { replaceResults } from "@/lib/data/entries";
+import { replaceIncidents, replaceResults } from "@/lib/data/entries";
 import { scoreRace } from "@/lib/data/scoring-run";
 import { createRace, deleteRace, findRace, parseStatus, setRaceStatus, updateRace } from "@/lib/data/races";
 import { db } from "@/lib/db";
@@ -13,7 +13,7 @@ import { fetchSeasonSchedule, fetchSessionResults, matchRound, normalizeName } f
 import { translator } from "@/lib/i18n";
 import { readLocale } from "@/lib/locale";
 import { MAX_POSITION } from "@/lib/scoring";
-import type { SessionType } from "@/lib/types";
+import type { IncidentKind, SessionType } from "@/lib/types";
 import { messageOf, requireId, requireInt, ValidationError } from "@/lib/validation";
 
 function parseSession(value: unknown): SessionType {
@@ -206,6 +206,41 @@ export async function saveResultsAction(formData: FormData): Promise<void> {
   redirect(destination);
 }
 
+/**
+ * Reads the ticked boxes of one session. A ticked box is present in the form
+ * data with the value "on"; an empty box is not sent at all.
+ */
+export async function saveIncidentsAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const t = translator(await readLocale());
+  const raceId = requireId(formData.get("raceId"), "race");
+  const session = parseSession(formData.get("session"));
+  const target = `/admin/results?raceId=${raceId}`;
+
+  let destination: string;
+  try {
+    const incidents = new Map<number, IncidentKind[]>();
+    for (const driver of await listDrivers(db)) {
+      const kinds: IncidentKind[] = [];
+      if (formData.get(`collision_${driver.driverId}`) !== null) {
+        kinds.push("COLLISION");
+      }
+      if (formData.get(`penalty_${driver.driverId}`) !== null) {
+        kinds.push("PENALTY");
+      }
+      if (kinds.length > 0) {
+        incidents.set(driver.driverId, kinds);
+      }
+    }
+    const saved = await replaceIncidents(db, raceId, session, incidents);
+    destination = flash(target, t("adminResults.incidentsSaved", { count: saved }));
+  } catch (cause) {
+    destination = failure(target, cause);
+  }
+  revalidatePath("/admin/results");
+  redirect(destination);
+}
+
 export async function scoreRaceAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const t = translator(await readLocale());
@@ -215,7 +250,11 @@ export async function scoreRaceAction(formData: FormData): Promise<void> {
     const report = await scoreRace(db, raceId);
     destination = flash(
       `/admin/results?raceId=${raceId}`,
-      t("adminResults.scored", { count: report.scoredPredictions, points: report.awardedPoints }),
+      t("adminResults.scored", {
+        count: report.scoredPredictions + report.scoredTeamPredictions,
+        points: report.awardedPoints,
+        deducted: report.deductedPoints,
+      }),
     );
   } catch (cause) {
     destination = failure(`/admin/results?raceId=${raceId}`, cause);

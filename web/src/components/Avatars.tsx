@@ -68,6 +68,20 @@ export function DriverAvatar({
   );
 }
 
+/** A badge for a team: its first letter on the team colour. */
+export function TeamAvatar({ team, size = 26 }: { team: string; size?: number }) {
+  const initial = team.trim().charAt(0).toUpperCase() || "?";
+  return (
+    <span
+      className="driver-avatar"
+      aria-hidden="true"
+      style={{ width: size, height: size, background: teamColor(team), fontSize: Math.round(size * 0.48) }}
+    >
+      {initial}
+    </span>
+  );
+}
+
 /** A small coloured dot for a team, used next to a driver name. */
 export function TeamDot({ team }: { team: string }) {
   return <span className="team-dot" aria-hidden="true" style={{ background: teamColor(team) }} />;

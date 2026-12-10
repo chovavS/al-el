@@ -2,16 +2,17 @@ import Link from "next/link";
 import { Flash, single } from "@/components/Flash";
 import { PageFailure } from "@/components/PageFailure";
 import { PredictionForm } from "@/components/PredictionForm";
+import { TeamPredictionForm } from "@/components/TeamPredictionForm";
 import { requireUser } from "@/lib/auth";
 import { listDrivers } from "@/lib/data/drivers";
-import { existingPicks } from "@/lib/data/entries";
+import { existingPicks, existingTeamPicks, listTeams } from "@/lib/data/entries";
 import { findRace } from "@/lib/data/races";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { translator } from "@/lib/i18n";
 import { readLocale } from "@/lib/locale";
 import { readPage } from "@/lib/page-safety";
-import { POSITIONS, isPredictionWindowOpen, sessionLabel } from "@/lib/scoring";
+import { POSITIONS, TEAM_POSITIONS, isPredictionWindowOpen, sessionLabel } from "@/lib/scoring";
 import type { SessionType } from "@/lib/types";
 
 export const metadata = { title: "Prediction · F1 Fantasy" };
@@ -59,17 +60,24 @@ export default async function PredictPage({
   const loaded = await readPage(async () => ({
     drivers: await listDrivers(db),
     picks: await existingPicks(db, user.userId, race.raceId, session),
+    teams: await listTeams(db),
+    teamPicks: await existingTeamPicks(db, user.userId, race.raceId, session),
   }));
   if (!loaded.ok) {
     return <PageFailure message={loaded.message} />;
   }
-  const { drivers, picks } = loaded.data;
+  const { drivers, picks, teams, teamPicks } = loaded.data;
   const isOpen = race.status === "OPEN" && isPredictionWindowOpen(race, session);
 
   const initialPicks: Record<number, string> = {};
   for (const position of POSITIONS) {
     const driverId = picks.get(position);
     initialPicks[position] = driverId === undefined ? "" : String(driverId);
+  }
+
+  const initialTeamPicks: Record<number, string> = {};
+  for (const position of TEAM_POSITIONS) {
+    initialTeamPicks[position] = teamPicks.get(position) ?? "";
   }
 
   return (
@@ -115,6 +123,30 @@ export default async function PredictPage({
           saved: t("dashboard.saved"),
           failed: t("dashboard.saveFailed"),
           driverForPosition: t("predict.driverForPosition"),
+        }}
+      />
+
+      <section className="page-heading section-heading">
+        <h2>{t("predict.teamsHeading")}</h2>
+        <p className="muted">{t("predict.teamsLead")}</p>
+      </section>
+
+      <TeamPredictionForm
+        raceId={race.raceId}
+        session={session}
+        positions={TEAM_POSITIONS}
+        teams={teams}
+        initialPicks={initialTeamPicks}
+        isOpen={isOpen}
+        labels={{
+          position: t("common.position"),
+          team: t("common.team"),
+          chooseTeam: t("common.chooseTeam"),
+          save: t("predict.teamSave"),
+          saving: t("dashboard.saving"),
+          saved: t("dashboard.saved"),
+          failed: t("dashboard.saveFailed"),
+          teamForPosition: t("predict.teamForPosition"),
         }}
       />
     </>

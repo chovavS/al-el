@@ -2,9 +2,11 @@
 
 export type SessionType = "QUALIFYING" | "RACE";
 export type RaceStatus = "OPEN" | "CLOSED" | "FINISHED";
+export type IncidentKind = "COLLISION" | "PENALTY";
 
 export const SESSION_TYPES: SessionType[] = ["QUALIFYING", "RACE"];
 export const RACE_STATUSES: RaceStatus[] = ["OPEN", "CLOSED", "FINISHED"];
+export const INCIDENT_KINDS: IncidentKind[] = ["COLLISION", "PENALTY"];
 
 export interface SessionUser {
   userId: number;
@@ -36,6 +38,7 @@ export interface PredictionRow {
   sessionType: SessionType;
   predictedPosition: number;
   pointsEarned: number;
+  penaltyPoints: number;
 }
 
 export interface PredictionView {
@@ -45,6 +48,31 @@ export interface PredictionView {
   driverTeam: string;
   driverImageUrl: string | null;
   pointsEarned: number;
+  penaltyPoints: number;
+}
+
+export interface TeamPredictionRow {
+  teamPredictionId: number;
+  userId: number;
+  raceId: number;
+  sessionType: SessionType;
+  predictedPosition: number;
+  team: string;
+  pointsEarned: number;
+}
+
+export interface TeamPredictionView {
+  sessionType: SessionType;
+  predictedPosition: number;
+  team: string;
+  pointsEarned: number;
+}
+
+export interface IncidentRow {
+  raceId: number;
+  driverId: number;
+  sessionType: SessionType;
+  kind: IncidentKind;
 }
 
 export interface ResultRow {
