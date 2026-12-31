@@ -3,6 +3,14 @@
 A Formula 1 prediction league built for unit 899373: players guess the top 10 of
 the qualifying session and of the race, the leaderboard keeps their points.
 
+## Repository layout
+
+- `frontend/` — the Next.js site that runs on Vercel with a Postgres database
+  (Neon). Its own README is [`frontend/README.md`](frontend/README.md), and the
+  deployment steps are in [`DEPLOY.md`](DEPLOY.md).
+- `backend/` — the older Java 17 / JSP / Servlet / MySQL application, kept for
+  reference. The rest of this README describes it.
+
 Java 17 | JSP / Jakarta Servlets 6 | JDBC | MySQL | Maven WAR, deployed on Tomcat 10.1+.
 
 ## What the application does
@@ -24,29 +32,31 @@ because only the difference is added to the player's total.
 ## Project layout
 
 ```
-database/
-  schema.sql                 five tables: users, drivers, races, predictions, official_results
-  sample-data.sql            a starting roster and two race weekends
-src/main/java/com/f1fantasy/
-  configuration/             typed settings, read once from app.properties
-  models/                    User, Driver, Race, Prediction, OfficialResult, enums
-  datatransferobjects/       what travels to the views: SessionUser, PositionSlot, reports
-  dataaccessobjects/         DAO interfaces (the contracts)
-    jdbc/                    PreparedStatement implementations
-  database/                  ConnectionProvider interface + DriverManager implementation
-  services/                  business rules: auth, predictions, scoring, leaderboard, import
-  f1api/                     F1ResultsProvider port + Jolpica HTTP client
-  utilities/                 password hashing, input validation, scoring table
-  exceptions/                typed failures instead of generic RuntimeException
-  weblayer/
-    applicationcontext/      composition root built at startup
-    filters/                 encoding, login guard, admin guard
-    servlets/                one servlet per screen, all extending BaseServlet
-src/main/webapp/
-  WEB-INF/web.xml            filter order, session cookie, error pages
-  WEB-INF/jspviews/          JSP views (not reachable by URL), includes/ shared header and footer
-  javascripts/               client-side form help (the server validates again)
-  stylesheets/               one stylesheet for every page
+frontend/                    Next.js site (Vercel + Postgres), see frontend/README.md
+backend/                     this Java/Tomcat application
+  database/
+    schema.sql               five tables: users, drivers, races, predictions, official_results
+    sample-data.sql          a starting roster and two race weekends
+  src/main/java/com/f1fantasy/
+    configuration/           typed settings, read once from app.properties
+    models/                  User, Driver, Race, Prediction, OfficialResult, enums
+    datatransferobjects/     what travels to the views: SessionUser, PositionSlot, reports
+    dataaccessobjects/       DAO interfaces (the contracts)
+      jdbc/                  PreparedStatement implementations
+    database/                ConnectionProvider interface + DriverManager implementation
+    services/                business rules: auth, predictions, scoring, leaderboard, import
+    f1api/                   F1ResultsProvider port + Jolpica HTTP client
+    utilities/               password hashing, input validation, scoring table
+    exceptions/              typed failures instead of generic RuntimeException
+    weblayer/
+      applicationcontext/    composition root built at startup
+      filters/               encoding, login guard, admin guard
+      servlets/              one servlet per screen, all extending BaseServlet
+  src/main/webapp/
+    WEB-INF/web.xml          filter order, session cookie, error pages
+    WEB-INF/jspviews/        JSP views (not reachable by URL), includes/ shared header and footer
+    javascripts/             client-side form help (the server validates again)
+    stylesheets/             one stylesheet for every page
 ```
 
 Dependencies point inwards only: servlet -> service -> DAO interface -> JDBC.
@@ -56,16 +66,16 @@ Nothing in `models`, `services` or `utilities` imports `jakarta.servlet`.
 
 1. Create the database:
    ```bash
-   mysql -u root -p < database/schema.sql
-   mysql -u root -p f1_fantasy < database/sample-data.sql
+   mysql -u root -p < backend/database/schema.sql
+   mysql -u root -p f1_fantasy < backend/database/sample-data.sql
    ```
-2. Set your credentials in `src/main/resources/app.properties`
+2. Set your credentials in `backend/src/main/resources/app.properties`
    (`db.url`, `db.username`, `db.password`).
 3. Build:
    ```bash
-   mvn clean package
+   cd backend && mvn clean package
    ```
-4. Deploy `target/f1fantasy.war` to Tomcat 10.1+ and open
+4. Deploy `backend/target/f1fantasy.war` to Tomcat 10.1+ and open
    `http://localhost:8080/f1fantasy/`.
 5. Register a player, then promote it to admin:
    ```sql

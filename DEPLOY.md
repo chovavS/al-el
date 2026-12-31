@@ -1,9 +1,9 @@
 # Deploying F1 Fantasy
 
 The app now runs on **Vercel**: the deployable project is the Next.js app in
-[`web/`](web/README.md), with a Postgres database (Neon). Vercel cannot host the
-older JSP/Servlet version in `src/` — it has no JVM, Tomcat or JSP compilation —
-which is why the app was rewritten rather than reconfigured.
+[`frontend/`](frontend/README.md), with a Postgres database (Neon). Vercel cannot
+host the older JSP/Servlet version in `backend/src/` — it has no JVM, Tomcat or
+JSP compilation — which is why the app was rewritten rather than reconfigured.
 
 ## 1. Create the database (Neon, free)
 
@@ -22,10 +22,10 @@ exhausting the database; without `sslmode=require` the connection is refused.
 ## 2. Load the schema and seed once
 
 No `psql` client is needed: `db:load` runs `db/schema.sql` and then `db/seed.sql`
-through the app's own `pg` driver. Run it from `web/` with the Neon URL:
+through the app's own `pg` driver. Run it from `frontend/` with the Neon URL:
 
 ```bash
-cd web
+cd frontend
 bun install
 DATABASE_URL="<pooled Neon URL with ?sslmode=require>" bun run db:load
 ```
@@ -39,8 +39,10 @@ exact full name, so keep the seed spelling if you use it.
 ## 3. Create the Vercel project
 
 1. Vercel dashboard → **Add New** → **Project** → import the repository.
-2. Set **Root Directory** to `web` (the framework is detected as Next.js; leave
-   the build and output settings alone).
+2. Set **Root Directory** to `frontend` (the framework is detected as Next.js; leave
+   the build and output settings alone). If the Vercel project was created when
+   the folder was called `web`, change **Root Directory** to `frontend` in
+   Settings → Build and Deployment before the next push.
 3. Add the environment variables:
 
    | Variable | Value |
@@ -58,7 +60,7 @@ script, which uses the same `pg` driver and the same `DATABASE_URL` as the app,
 so no `psql` or SQL editor is needed:
 
 ```bash
-cd web
+cd frontend
 DATABASE_URL="<pooled Neon URL with ?sslmode=require>" bun run make-admin <your-username>
 ```
 
@@ -75,7 +77,7 @@ UPDATE users SET is_admin = TRUE WHERE username = '<your-username>';
 ## Local runs
 
 ```bash
-cd web
+cd frontend
 bun install
 cp .env.example .env.local   # then put your DATABASE_URL in it
 bun run db:load
@@ -88,6 +90,7 @@ message names the problem: `db:load` and `bun run dev` must see the same
 
 ## The old Java version
 
-`src/`, `Dockerfile`, `docker-compose.yml` and `render.yaml` still describe the
-Tomcat/MySQL implementation. They are kept for reference and are not part of the
-Vercel deployment; nothing under `web/` reads them.
+`backend/` holds the old Tomcat/MySQL implementation (`backend/src/`,
+`backend/Dockerfile`, `backend/docker-compose.yml`, `backend/render.yaml`). It is
+kept for reference and is not part of the Vercel deployment; nothing under
+`frontend/` reads it.

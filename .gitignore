@@ -1,4 +1,4 @@
-target/
+backend/target/
 *.class
 *.war
 
@@ -11,8 +11,8 @@ target/
 .project
 
 # Local overrides (may contain credentials)
-src/main/resources/app-local.properties
-build-tools/
+backend/src/main/resources/app-local.properties
+backend/build-tools/
 
 .vercel
 .env*
