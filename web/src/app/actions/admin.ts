@@ -7,9 +7,18 @@ import { setUserAdmin, setUserPoints } from "@/lib/data/accounts";
 import { createDriver, deleteDriver, listDrivers, updateDriver } from "@/lib/data/drivers";
 import { replaceIncidents, replaceResults } from "@/lib/data/entries";
 import { scoreRace } from "@/lib/data/scoring-run";
+import { importSeason } from "@/lib/data/season-import";
 import { createRace, deleteRace, findRace, parseStatus, setRaceStatus, updateRace } from "@/lib/data/races";
 import { db } from "@/lib/db";
-import { fetchSeasonSchedule, fetchSessionResults, matchRound, normalizeName } from "@/lib/f1api";
+import {
+  fetchSeasonCalendar,
+  fetchSeasonDrivers,
+  fetchSeasonSchedule,
+  fetchSessionResults,
+  matchRound,
+  normalizeName,
+  type ApiDriver,
+} from "@/lib/f1api";
 import { translator } from "@/lib/i18n";
 import { readLocale } from "@/lib/locale";
 import { MAX_POSITION } from "@/lib/scoring";
@@ -328,5 +337,49 @@ export async function importResultsAction(formData: FormData): Promise<void> {
     destination = failure(target, cause);
   }
   revalidatePath("/admin/results");
+  redirect(destination);
+}
+
+/**
+ * Imports a whole season with one click: the calendar with its dates and the
+ * driver roster. Races and drivers that already exist are updated in place.
+ */
+export async function importSeasonAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const t = translator(await readLocale());
+  let destination: string;
+  try {
+    const season = requireInt(formData.get("season"), "Season", 1950, 2100);
+    const rounds = await fetchSeasonCalendar(season);
+
+    // A new season can have a calendar before the teams announce their drivers.
+    let drivers: ApiDriver[] = [];
+    let driversNote: string | null = null;
+    try {
+      drivers = await fetchSeasonDrivers(season);
+    } catch (cause) {
+      driversNote = messageOf(cause);
+    }
+
+    const report = await importSeason(db, rounds, drivers);
+    const parts = [
+      t("adminImport.done", {
+        season,
+        racesAdded: report.racesAdded,
+        racesUpdated: report.racesUpdated,
+        driversAdded: report.driversAdded,
+        driversUpdated: report.driversUpdated,
+      }),
+    ];
+    if (driversNote) {
+      parts.push(driversNote);
+    }
+    destination = flash("/admin", parts.join(" "));
+  } catch (cause) {
+    destination = failure("/admin", cause);
+  }
+  revalidatePath("/admin");
+  revalidatePath("/admin/drivers");
+  revalidatePath("/admin/races");
   redirect(destination);
 }

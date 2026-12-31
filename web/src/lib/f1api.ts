@@ -46,18 +46,38 @@ export interface ApiRound {
   circuitName: string;
 }
 
+/** A round of the calendar together with the two moments players predict for. */
+export interface ApiCalendarRound extends ApiRound {
+  raceDate: Date;
+  qualifyingDate: Date;
+}
+
 interface ErgastScheduleRace {
   round?: string;
   raceName?: string;
   Circuit?: { circuitName?: string };
+  date?: string;
+  time?: string;
+  Qualifying?: { date?: string; time?: string };
 }
 
 interface ErgastScheduleResponse {
   MRData?: { RaceTable?: { Races?: ErgastScheduleRace[] } };
 }
 
-/** The calendar the API publishes for a season, one entry per round. */
-export async function fetchSeasonSchedule(season: number): Promise<ApiRound[]> {
+/** Joins the API's separate date and time fields into one UTC instant. */
+function readInstant(date: string | undefined, time: string | undefined): Date | null {
+  const day = (date ?? "").trim();
+  if (day.length === 0) {
+    return null;
+  }
+  const clock = (time ?? "").trim();
+  const stamp = clock.length > 0 ? `${day}T${clock}` : `${day}T00:00:00Z`;
+  const value = new Date(stamp.endsWith("Z") || /[+-]\d\d:?\d\d$/.test(stamp) ? stamp : `${stamp}Z`);
+  return Number.isNaN(value.getTime()) ? null : value;
+}
+
+async function requestSchedule(season: number): Promise<ApiCalendarRound[]> {
   const url = `${BASE_URL}/${season}/?format=json`;
   const response = await fetch(url, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -70,21 +90,37 @@ export async function fetchSeasonSchedule(season: number): Promise<ApiRound[]> {
 
   const payload = (await response.json()) as ErgastScheduleResponse;
   const races = payload.MRData?.RaceTable?.Races ?? [];
-  const rounds: ApiRound[] = [];
+  const rounds: ApiCalendarRound[] = [];
   for (const race of races) {
     const round = Number(race.round);
     const raceName = (race.raceName ?? "").trim();
     const circuitName = (race.Circuit?.circuitName ?? "").trim();
-    if (!Number.isInteger(round) || round <= 0 || circuitName.length === 0) {
+    const raceDate = readInstant(race.date, race.time);
+    if (!Number.isInteger(round) || round <= 0 || circuitName.length === 0 || !raceDate) {
       continue;
     }
-    rounds.push({ round, raceName, circuitName });
+    // Most rounds publish a qualifying time; without one, use the day before.
+    const qualifyingDate =
+      readInstant(race.Qualifying?.date, race.Qualifying?.time) ??
+      new Date(raceDate.getTime() - 24 * 60 * 60 * 1000);
+    rounds.push({ round, raceName, circuitName, raceDate, qualifyingDate });
   }
 
   if (rounds.length === 0) {
     throw new Error(`The F1 API has no ${season} calendar.`);
   }
   return rounds;
+}
+
+/** The calendar the API publishes for a season, one entry per round. */
+export async function fetchSeasonSchedule(season: number): Promise<ApiRound[]> {
+  const rounds = await requestSchedule(season);
+  return rounds.map(({ round, raceName, circuitName }) => ({ round, raceName, circuitName }));
+}
+
+/** The same calendar with the race and qualifying dates, for importing a season. */
+export async function fetchSeasonCalendar(season: number): Promise<ApiCalendarRound[]> {
+  return requestSchedule(season);
 }
 
 function significantTokens(name: string): string[] {
@@ -175,4 +211,64 @@ export async function fetchSessionResults(
     results.push({ position, driverName });
   }
   return results;
+}
+
+export interface ApiDriver {
+  fullName: string;
+  team: string;
+  carNumber: number;
+}
+
+interface ErgastStandingEntry {
+  Driver?: { givenName?: string; familyName?: string; permanentNumber?: string };
+  Constructors?: Array<{ name?: string }>;
+}
+
+interface ErgastStandingsResponse {
+  MRData?: {
+    StandingsTable?: { StandingsLists?: Array<{ DriverStandings?: ErgastStandingEntry[] }> };
+  };
+}
+
+/**
+ * The drivers of a season with the team and number the standings give them.
+ * This is the roster an admin would otherwise type in one driver at a time.
+ */
+export async function fetchSeasonDrivers(season: number): Promise<ApiDriver[]> {
+  const url = `${BASE_URL}/${season}/driverstandings.json?format=json&limit=100`;
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    headers: { accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`The F1 API answered ${response.status} for the ${season} drivers.`);
+  }
+
+  const payload = (await response.json()) as ErgastStandingsResponse;
+  const list = payload.MRData?.StandingsTable?.StandingsLists?.[0]?.DriverStandings ?? [];
+  const drivers: ApiDriver[] = [];
+  const seen = new Set<string>();
+  for (const entry of list) {
+    const fullName = [entry.Driver?.givenName, entry.Driver?.familyName].filter(Boolean).join(" ").trim();
+    const team = (entry.Constructors?.[0]?.name ?? "").trim();
+    const carNumber = Number(entry.Driver?.permanentNumber);
+    if (fullName.length === 0 || team.length === 0) {
+      continue;
+    }
+    if (!Number.isInteger(carNumber) || carNumber < 1 || carNumber > 99) {
+      continue;
+    }
+    const key = normalizeName(fullName);
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    drivers.push({ fullName, team, carNumber });
+  }
+
+  if (drivers.length === 0) {
+    throw new Error(`The F1 API has no ${season} drivers yet.`);
+  }
+  return drivers;
 }

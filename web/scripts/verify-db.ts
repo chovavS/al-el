@@ -22,6 +22,7 @@ import {
   teamPredictionsForUserRace,
 } from "../src/lib/data/entries";
 import { scoreRace } from "../src/lib/data/scoring-run";
+import { importSeason } from "../src/lib/data/season-import";
 import { PASSWORD_ITERATIONS, hashPassword, verifyPassword } from "../src/lib/password";
 import { matchRound } from "../src/lib/f1api";
 import { COLLISION_PENALTY, pointsFor, teamRanking } from "../src/lib/scoring";
@@ -312,6 +313,58 @@ async function main(): Promise<void> {
     teamRaceId,
   ]);
   check("deleting the race removes the team picks", (leftoverTeams.rows[0] as { count: number }).count === 0);
+
+  console.log("season import");
+  const importedRounds = [
+    {
+      round: 1,
+      raceName: "Australian Grand Prix",
+      circuitName: "Albert Park Grand Prix Circuit",
+      raceDate: new Date("2027-03-07T04:00:00Z"),
+      qualifyingDate: new Date("2027-03-06T05:00:00Z"),
+    },
+    {
+      round: 2,
+      raceName: "Test Grand Prix",
+      circuitName: "New Test Circuit",
+      raceDate: new Date("2027-03-14T04:00:00Z"),
+      qualifyingDate: new Date("2027-03-13T05:00:00Z"),
+    },
+  ];
+  const importedDrivers = [
+    { fullName: "Max Verstappen", team: "Red Bull", carNumber: 3 },
+    { fullName: "Test Rookie", team: "New Team", carNumber: 88 },
+    { fullName: "No Number", team: "New Team", carNumber: 0 },
+  ];
+  const seasonReport = await importSeason(database, importedRounds, importedDrivers);
+  check(
+    "an import adds new races and updates known ones",
+    seasonReport.racesAdded === 1 && seasonReport.racesUpdated === 1,
+    JSON.stringify(seasonReport),
+  );
+  check(
+    "an import adds new drivers and updates known ones",
+    seasonReport.driversAdded === 1 && seasonReport.driversUpdated === 1,
+    JSON.stringify(seasonReport),
+  );
+  const importedCalendar = await listRaces(database);
+  const newRace = importedCalendar.find((race) => race.trackName === "New Test Circuit");
+  check(
+    "the new race is open for predictions",
+    newRace?.status === "OPEN" && newRace?.raceDate.toISOString() === "2027-03-14T04:00:00.000Z",
+    JSON.stringify(newRace),
+  );
+  const importedRoster = await listDrivers(database);
+  const rookie = importedRoster.find((driver) => driver.fullName === "Test Rookie");
+  check("the new driver is stored with the team and number", rookie?.team === "New Team" && rookie?.carNumber === 88);
+  const knownTeam = importedRoster.find((driver) => driver.fullName === "Max Verstappen")?.team;
+  check("a known team keeps its spelling", knownTeam === "Red Bull Racing", String(knownTeam));
+  const repeatReport = await importSeason(database, importedRounds, importedDrivers);
+  check(
+    "importing the same season again adds nothing",
+    repeatReport.racesAdded === 0 && repeatReport.driversAdded === 0 && repeatReport.racesUpdated === 2,
+    JSON.stringify(repeatReport),
+  );
 
   await client.close();
   console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) failed.`);

@@ -141,6 +141,14 @@ const en = {
   "admin.order3": "Enter the official results (by hand or from the F1 API).",
   "admin.order4": "Score the race, which updates every player's total.",
 
+  "adminImport.heading": "Import the upcoming season",
+  "adminImport.lead":
+    "Take the whole calendar with its dates and the driver roster from the F1 API. Races and drivers you already have are updated, not added twice.",
+  "adminImport.season": "Season",
+  "adminImport.button": "Import the season from the F1 API",
+  "adminImport.done":
+    "Season {season} imported: {racesAdded} races added, {racesUpdated} updated; {driversAdded} drivers added, {driversUpdated} updated.",
+
   "adminUsers.heading": "Players",
   "adminUsers.lead": "Every account with its points. Change a number to correct a score, then press Save.",
   "adminUsers.all": "All accounts ({count})",
@@ -377,6 +385,14 @@ const he: Record<MessageKey, string> = {
   "admin.order2": "שחקנים שולחים את עשרת המקומות הראשונים למוקדמות ולמירוץ.",
   "admin.order3": "מזינים את התוצאות הרשמיות (ידנית או מה-API של F1).",
   "admin.order4": "מריצים ניקוד למירוץ, וזה מעדכן את הסכום של כל שחקן.",
+
+  "adminImport.heading": "ייבוא העונה הקרובה",
+  "adminImport.lead":
+    "שאיבת לוח המירוצים המלא עם התאריכים וסגל הנהגים מה-API של F1. מירוצים ונהגים שכבר קיימים מתעדכנים, בלי להוסיף אותם פעמיים.",
+  "adminImport.season": "עונה",
+  "adminImport.button": "ייבוא העונה מה-API של F1",
+  "adminImport.done":
+    "העונה {season} יובאה: {racesAdded} מירוצים נוספו, {racesUpdated} עודכנו; {driversAdded} נהגים נוספו, {driversUpdated} עודכנו.",
 
   "adminUsers.heading": "שחקנים",
   "adminUsers.lead": "כל חשבון והנקודות שלו. אפשר לשנות מספר כדי לתקן ניקוד, ואז ללחוץ שמירה.",
